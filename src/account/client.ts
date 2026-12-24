@@ -20,6 +20,7 @@ export const inviteLink = (code: string) =>
   `${location.origin}${import.meta.env.BASE_URL}#/invito/${code}`
 
 const MESSAGES: Record<string, string> = {
+  '42501': 'Non è più possibile: l’amicizia, il gruppo o i permessi sono cambiati.',
   invalid_credentials: 'Email o password non corrette.',
   user_already_exists: 'Esiste già un account con questa email. Prova ad accedere.',
   email_exists: 'Esiste già un account con questa email. Prova ad accedere.',
@@ -38,5 +39,6 @@ export function errorText(error: { code?: string; message?: string }): string {
   if (error.message?.includes('members_limit')) {
     return `Tra persone e inviti aperti siete già in ${MAX_MEMBERS}. Annulla un invito per crearne un altro.`
   }
+  if (error.message?.includes('request_gone')) return 'Questa richiesta non c’è più.'
   return MESSAGES[error.code ?? ''] ?? 'Qualcosa non ha funzionato. Controlla la connessione e riprova.'
 }

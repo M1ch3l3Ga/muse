@@ -10,6 +10,8 @@ const SCOPE = [
   'user-read-email',
   'user-read-private',
 ].join(' ')
+/** Chiesti solo quando si salva il primo brano. */
+export const LIBRARY_SCOPES = ['user-library-read', 'user-library-modify']
 const PENDING_KEY = 'muse.spotify.login'
 const TOKENS_KEY = 'muse.spotify.tokens'
 const EXPIRY_MARGIN_MS = 60_000
@@ -20,9 +22,18 @@ interface Tokens {
   expiresAt: number
   /** Il refresh token scade 6 mesi dopo l'autorizzazione, anche se viene rinnovato. */
   authorizedAt: number
+  scope?: string
+}
+
+interface Pending {
+  verifier: string
+  state: string
+  /** Pagina di MUSE a cui tornare. */
+  back?: string
 }
 
 interface TokenResponse {
+  scope?: string
   access_token: string
   refresh_token?: string
   expires_in: number
@@ -30,7 +41,7 @@ interface TokenResponse {
 
 export type LoginResult =
   | { kind: 'none' }
-  | { kind: 'connected' }
+  | { kind: 'connected'; back?: string }
   | { kind: 'denied' }
   /** Il ritorno è arrivato in un contesto diverso da quello in cui è iniziato il login. */
   | { kind: 'lost-context' }
@@ -62,20 +73,25 @@ export function authorizedAt(): Date | null {
   return tokens ? new Date(tokens.authorizedAt) : null
 }
 
+export function canUseLibrary(): boolean {
+  const granted = read<Tokens>(TOKENS_KEY)?.scope?.split(' ') ?? []
+  return LIBRARY_SCOPES.every((scope) => granted.includes(scope))
+}
+
 export function disconnect(): void {
   localStorage.removeItem(TOKENS_KEY)
 }
 
-export async function startLogin(): Promise<void> {
+export async function startLogin(back?: string, extra: string[] = []): Promise<void> {
   const verifier = randomToken()
   const state = randomToken(16)
-  localStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state }))
+  localStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, back } satisfies Pending))
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: 'code',
     redirect_uri: redirectUri(),
     state,
-    scope: SCOPE,
+    scope: [SCOPE, ...extra].join(' '),
     code_challenge_method: 'S256',
     code_challenge: await challengeFor(verifier),
   })
@@ -103,7 +119,7 @@ export async function completeLogin(): Promise<LoginResult> {
 
   // Il codice vale una volta sola: via subito dall'indirizzo e dalla memoria.
   history.replaceState(null, '', location.pathname + location.hash)
-  const pending = read<{ verifier: string; state: string }>(PENDING_KEY)
+  const pending = read<Pending>(PENDING_KEY)
   localStorage.removeItem(PENDING_KEY)
 
   if (!pending) return { kind: 'lost-context' }
@@ -126,8 +142,9 @@ export async function completeLogin(): Promise<LoginResult> {
       refreshToken: data.refresh_token,
       expiresAt: Date.now() + data.expires_in * 1000,
       authorizedAt: Date.now(),
+      scope: data.scope,
     })
-    return { kind: 'connected' }
+    return { kind: 'connected', back: pending.back }
   } catch {
     return { kind: 'failed', detail: 'rete non disponibile' }
   }

@@ -1,46 +1,35 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { useAccount } from './account/account'
+import { signOut, useAccount, type Profile as ProfileData } from './account/account'
 import { Forgot, Invite, Login, NewPassword } from './pages/Access'
-import { Checks } from './pages/Checks'
-import { Avatar, EditProfile, Invites, Profile } from './pages/Profile'
-import { isInstalled } from './push/subscribe'
+import { CircleProvider, useCircle } from './circle'
+import { Discover } from './pages/Discover'
+import { Friends, Person } from './pages/Friends'
+import { EditGroup, Group, Groups, NewGroup } from './pages/Groups'
+import { Home } from './pages/Home'
+import { PostPage } from './pages/Posts'
+import { EditProfile, Invites, Profile } from './pages/Profile'
+import { Inbox, RecommendationPage } from './pages/Recommendations'
+import { Advise, Share, Song } from './pages/Song'
+import { Spotify } from './pages/Spotify'
+import { Avatar } from './parts'
 import { Icon, Logo, type IconName } from './ui'
 
-/** Le sezioni non ancora costruite dichiarano la tappa in cui arrivano. */
-interface Section {
-  path: string
-  icon: IconName
-  title: string
-  text: string
-  milestone: string
-}
-
-export const SECTIONS: Section[] = [
-  { path: '/', icon: 'home', title: 'Home', text: 'Qui troverai le canzoni condivise dai tuoi amici e dai gruppi.', milestone: 'M3' },
-  { path: '/discover', icon: 'discover', title: 'Discover', text: 'Qui cercherai canzoni nel catalogo Spotify.', milestone: 'M3' },
-  { path: '/inbox', icon: 'inbox', title: 'Inbox', text: 'Qui arriveranno consigli e recensioni.', milestone: 'M4' },
-  { path: '/diary', icon: 'diary', title: 'Diary', text: 'Qui vivranno le Sound Capsules e The Soundtrack.', milestone: 'M7 e M8' },
-  { path: '/collections', icon: 'collections', title: 'Collections', text: 'Qui troverai playlist e Song Chain.', milestone: 'M6 e M9' },
+export const SECTIONS: { path: string; icon: IconName; title: string }[] = [
+  { path: '/', icon: 'home', title: 'Home' },
+  { path: '/discover', icon: 'discover', title: 'Discover' },
+  { path: '/inbox', icon: 'inbox', title: 'Inbox' },
+  { path: '/diary', icon: 'diary', title: 'Diary' },
+  { path: '/collections', icon: 'collections', title: 'Collections' },
 ]
 
-function SectionPage({ section }: { section: Section }) {
+/** Le sezioni non ancora costruite lo dicono. */
+function Soon({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
-      <h1 tabIndex={-1}>{section.title}</h1>
-      <p className="say">{section.text}</p>
-      <p className="box small">Non ancora disponibile. Tappa prevista: {section.milestone}.</p>
-      {section.path === '/' && matchMedia('(pointer: coarse)').matches && !isInstalled() && (
-        <p className="box">
-          Per usare MUSE come app e ricevere le notifiche, tocca Condividi, poi “Aggiungi alla schermata Home”. La
-          prima volta che la apri da lì dovrai accedere di nuovo.
-        </p>
-      )}
-      {section.path === '/' && (
-        <Link className="button" to="/prove">
-          Apri le prove tecniche
-        </Link>
-      )}
+      <h1 tabIndex={-1}>{title}</h1>
+      <p className="say">{children}</p>
+      <p className="box small">Non ancora disponibile.</p>
     </>
   )
 }
@@ -72,13 +61,26 @@ function Outside() {
 function Inside() {
   return (
     <Routes>
-      {SECTIONS.map((section) => (
-        <Route key={section.path} path={section.path} element={<SectionPage section={section} />} />
-      ))}
+      <Route path="/" element={<Home />} />
+      <Route path="/discover" element={<Discover />} />
+      <Route path="/inbox" element={<Inbox />} />
+      <Route path="/diary" element={<Soon title="Diary">Qui vivranno le Sound Capsules e The Soundtrack.</Soon>} />
+      <Route path="/collections" element={<Soon title="Collections">Qui troverai playlist e Song Chain.</Soon>} />
+      <Route path="/amici" element={<Friends />} />
+      <Route path="/persone/:id" element={<Person />} />
+      <Route path="/gruppi" element={<Groups />} />
+      <Route path="/gruppi/nuovo" element={<NewGroup />} />
+      <Route path="/gruppi/:id" element={<Group />} />
+      <Route path="/gruppi/:id/modifica" element={<EditGroup />} />
+      <Route path="/brano/:track" element={<Song />} />
+      <Route path="/brano/:track/condividi" element={<Share />} />
+      <Route path="/brano/:track/consiglia" element={<Advise />} />
+      <Route path="/canzoni/:id" element={<PostPage />} />
+      <Route path="/consigli/:id" element={<RecommendationPage />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/profile/modifica" element={<EditProfile />} />
       <Route path="/profile/inviti" element={<Invites />} />
-      <Route path="/prove" element={<Checks />} />
+      <Route path="/profile/spotify" element={<Spotify />} />
       <Route path="/accedi" element={<Navigate to="/" replace />} />
       <Route path="/password-dimenticata" element={<Navigate to="/" replace />} />
       <Route path="/nuova-password/:token" element={<NewPassword />} />
@@ -100,8 +102,7 @@ function AlreadyIn() {
   )
 }
 
-export function App() {
-  const account = useAccount()
+function Frame({ profile, waiting = 0, children }: { profile?: ProfileData; waiting?: number; children: ReactNode }) {
   const { pathname } = useLocation()
   const main = useRef<HTMLElement>(null)
   const first = useRef(true)
@@ -122,35 +123,66 @@ export function App() {
         <Link to="/" aria-label="MUSE, vai alla Home">
           <Logo />
         </Link>
-        {account.state === 'ready' && (
+        {profile && (
           <Link className="round" to="/profile" aria-label="Il tuo profilo">
-            <Avatar person={account.profile} />
+            <Avatar person={profile} />
           </Link>
         )}
       </header>
-      <main ref={main}>
-        {account.state === 'ready' && <Inside />}
-        {account.state === 'signed-out' && <Outside />}
-        {account.state === 'loading' && <p role="status">Un momento…</p>}
-        {account.state === 'unconfigured' && <p>Mancano gli indirizzi di Supabase nella configurazione.</p>}
-        {account.state === 'error' && (
-          <>
-            <h1 tabIndex={-1}>MUSE non risponde</h1>
-            <p>Controlla la connessione e riprova. Se continua, avvisa chi gestisce l’app.</p>
-            <button onClick={account.retry}>Riprova</button>
-          </>
-        )}
-      </main>
-      {account.state === 'ready' && (
+      <main ref={main}>{children}</main>
+      {profile && (
         <nav aria-label="Sezioni">
           {SECTIONS.map(({ path, icon, title }) => (
             <NavLink key={path} to={path} end>
               <Icon name={icon} />
               {title}
+              {path === '/inbox' && waiting > 0 && (
+                <span className="badge">
+                  {waiting}
+                  <span className="unseen"> da vedere</span>
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
       )}
     </div>
+  )
+}
+
+export function Member({ profile }: { profile: ProfileData }) {
+  const { toReview, unread } = useCircle()
+  return (
+    <Frame profile={profile} waiting={toReview.length + unread}>
+      <Inside />
+    </Frame>
+  )
+}
+
+export function App() {
+  const account = useAccount()
+  if (account.state === 'ready') {
+    return (
+      <CircleProvider frame={(content) => <Frame profile={account.profile}>{content}</Frame>}>
+        <Member profile={account.profile} />
+      </CircleProvider>
+    )
+  }
+  return (
+    <Frame>
+      {account.state === 'signed-out' && <Outside />}
+      {account.state === 'loading' && <p role="status">Un momento…</p>}
+      {account.state === 'unconfigured' && <p>Mancano gli indirizzi di Supabase nella configurazione.</p>}
+      {account.state === 'error' && (
+        <>
+          <h1 tabIndex={-1}>MUSE non risponde</h1>
+          <p>Controlla la connessione e riprova. Se continua, avvisa chi gestisce l’app.</p>
+          <button onClick={account.retry}>Riprova</button>
+          <button className="text" onClick={() => void signOut()}>
+            Esci
+          </button>
+        </>
+      )}
+    </Frame>
   )
 }

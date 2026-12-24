@@ -1,4 +1,4 @@
-import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 
 export function Field({ label, hint, ...input }: { label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -10,14 +10,25 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
   )
 }
 
+export function Area({ label, ...area }: { label: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <label className="field">
+      {label}
+      <textarea rows={3} {...area} />
+    </label>
+  )
+}
+
 /** Modulo con un solo invio alla volta. `submit` restituisce il messaggio da mostrare, o null se è andato bene. */
 export function Form({
   action,
   submit,
+  disabled,
   children,
 }: {
   action: string
   submit: (values: Record<string, string>) => Promise<string | null>
+  disabled?: boolean
   children: ReactNode
 }) {
   const [busy, setBusy] = useState(false)
@@ -42,7 +53,7 @@ export function Form({
       <div role="status" className="stack">
         {message && <p className="warning">{message}</p>}
       </div>
-      <button disabled={busy}>{busy ? 'Un momento…' : action}</button>
+      <button disabled={busy || disabled}>{busy ? 'Un momento…' : action}</button>
     </form>
   )
 }

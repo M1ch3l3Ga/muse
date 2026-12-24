@@ -1,7 +1,7 @@
-import type { Profile } from './account'
 import { supabase } from './client'
 
 const SIDE = 512
+export type Bucket = 'avatars' | 'groups'
 
 /** Ritaglia al centro e riduce. Ridisegnare la foto elimina anche i dati nascosti, come il luogo dello scatto. */
 async function shrink(file: File): Promise<Blob> {
@@ -18,7 +18,8 @@ async function shrink(file: File): Promise<Blob> {
   )
 }
 
-export async function changePhoto(profile: Profile, file: File): Promise<string | null> {
+/** Carica la foto di un profilo o di un gruppo e toglie quella precedente. */
+export async function changePhoto(bucket: Bucket, id: string, previous: string | null, file: File): Promise<string | null> {
   let photo: Blob
   try {
     photo = await shrink(file)
@@ -26,12 +27,15 @@ export async function changePhoto(profile: Profile, file: File): Promise<string 
     return 'Questa foto non si può leggere. Provane un’altra.'
   }
   const failed = 'La foto non è stata salvata. Riprova.'
-  const storage = supabase().storage.from('avatars')
-  const path = `${profile.id}/${crypto.randomUUID()}.jpg`
+  const storage = supabase().storage.from(bucket)
+  const path = `${id}/${crypto.randomUUID()}.jpg`
   if ((await storage.upload(path, photo, { contentType: 'image/jpeg' })).error) return failed
-  const { error } = await supabase().from('profiles').update({ avatar_path: path }).eq('id', profile.id)
-  // Resta un solo file per persona, qualunque sia l'esito.
-  const unused = error ? path : profile.avatar_path
+  const { error } =
+    bucket === 'avatars'
+      ? await supabase().from('profiles').update({ avatar_path: path }).eq('id', id)
+      : await supabase().from('groups').update({ photo_path: path }).eq('id', id)
+  // Resta un solo file, qualunque sia l'esito.
+  const unused = error ? path : previous
   if (unused) await storage.remove([unused])
   return error ? failed : null
 }

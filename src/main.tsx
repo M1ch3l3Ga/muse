@@ -10,7 +10,7 @@ import { isLoginReturn } from './spotify/auth'
 import './style.css'
 
 // Spotify riporta sempre all'indirizzo base: si riapre la pagina che conclude il collegamento.
-if (isLoginReturn()) history.replaceState(null, '', `${location.pathname}${location.search}#/prove`)
+if (isLoginReturn()) history.replaceState(null, '', `${location.pathname}${location.search}#/profile/spotify`)
 
 registerWorker().catch((error) => console.error('Service worker non registrato', error))
 createRoot(document.getElementById('root')!).render(

@@ -1,59 +1,12 @@
-// Prova la migrazione vera su un PostgreSQL in memoria, con le sole parti di Supabase che usa.
-import { readFileSync } from 'node:fs'
-import { PGlite } from '@electric-sql/pglite'
 import { beforeEach, expect, test } from 'vitest'
+import { as, newInvite as inviteFrom, read, rows, signUp, start } from './db'
 
-const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
-const SUPABASE = `
-  create role anon; create role authenticated;
-  create schema auth; create schema storage;
-  grant usage on schema public, auth, storage to anon, authenticated;
-  create table auth.users (id uuid primary key default gen_random_uuid(), raw_user_meta_data jsonb);
-  create function auth.uid() returns uuid language sql stable as
-    $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
-  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-  create table storage.objects (bucket_id text, name text);
-  alter table storage.objects enable row level security;
-  grant all on storage.objects to anon, authenticated;
-  create function storage.foldername(name text) returns text[] language sql immutable as
-    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
-  -- Supabase può concedere tutto in automatico: la migrazione deve reggere anche così.
-  alter default privileges in schema public grant all on tables to anon, authenticated;
-  alter default privileges in schema public grant all on functions to anon, authenticated;
-`
-
-let db: PGlite
 let admin: string
 let guest: string
-
-const rows = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
-  (await db.query<T>(sql, params)).rows
-
-/** Esegue come farebbe l'app: con il ruolo e l'identità di una persona, o senza accesso. */
-async function as<T = Record<string, unknown>>(uid: string | null, sql: string, params: unknown[] = []) {
-  return db.transaction(async (tx) => {
-    await tx.query("select set_config('test.uid', $1, true)", [uid ?? ''])
-    await tx.exec(`set local role ${uid ? 'authenticated' : 'anon'}`)
-    const result = await tx.query<T>(sql, params)
-    return { rows: result.rows, changed: result.affectedRows ?? 0 }
-  })
-}
-
-const signUp = async (invite: string | null, username: string, name = 'Prova') =>
-  (
-    await rows<{ id: string }>('insert into auth.users (raw_user_meta_data) values ($1) returning id', [
-      { invite, username, name },
-    ])
-  )[0].id
-
-const newInvite = async () => (await as<{ code: string }>(admin, 'select create_invite() as code')).rows[0].code
+const newInvite = () => inviteFrom(admin)
 
 beforeEach(async () => {
-  db = new PGlite()
-  await db.exec(SUPABASE)
-  await db.exec(read('migrations/0001_account_inviti_profili.sql'))
-  const [{ codice }] = await rows<{ codice: string }>(read('primo-invito.sql'))
-  admin = await signUp(codice, 'admin')
+  admin = await start()
   guest = await signUp(await newInvite(), 'ospite')
 })
 
@@ -113,10 +66,10 @@ test('persone e inviti aperti insieme non superano 6', async () => {
   await newInvite()
 })
 
-test('ognuno vede e modifica solo il proprio profilo', async () => {
+test('i profili li vede solo chi è in MUSE, e ognuno modifica solo il proprio', async () => {
   const names = async (uid: string) =>
     (await as<{ username: string }>(uid, 'select username from profiles order by 1')).rows.map((r) => r.username)
-  expect(await names(guest)).toEqual(['ospite'])
+  expect(await names(guest)).toEqual(['admin', 'ospite'])
   expect(await names(admin)).toEqual(['admin', 'ospite'])
   await expect(as(null, 'select * from profiles')).rejects.toThrow('permission denied')
 
@@ -134,7 +87,7 @@ test('le foto stanno nella cartella di chi le carica', async () => {
   await expect(as(guest, add, ['avatars', `${admin}/b.jpg`])).rejects.toThrow('row-level security')
   await expect(as(guest, add, ['avatars', 'b.jpg'])).rejects.toThrow('row-level security')
   await expect(as(null, add, ['avatars', `${guest}/b.jpg`])).rejects.toThrow('row-level security')
-  expect((await as(guest, 'select name from storage.objects')).rows).toEqual([{ name: `${guest}/a.jpg` }])
+  expect((await as(guest, 'select name from storage.objects')).rows).toHaveLength(2)
   expect((await as(null, 'select name from storage.objects')).rows).toEqual([])
   expect((await as(guest, 'delete from storage.objects')).changed).toBe(1)
 })

@@ -1,16 +1,23 @@
 # MUSE: contesto del progetto
 
-Stato: **M0 in corso**. Base dell'app scritta, mockup completo di tutte le funzioni **approvato** (24/12/2026). Si collegano ora Spotify e GitHub.
+Stato: **M1, M2, M3 e M4 scritte e pubblicate** (24/12/2026). Le prove con persone vere sui telefoni si fanno tutte insieme, su richiesta del proprietario. Prossima tappa: M5.
 Ultimo aggiornamento: 24 dicembre 2026.
 
 ## 1. Struttura dei file
 
 | Percorso | Contenuto |
 |---|---|
-| `src/App.tsx` | Navigazione e sezioni; quelle non pronte dichiarano la tappa |
-| `src/pages/Checks.tsx` | Prove tecniche di M0 (`#/prove`), da togliere a fine M0 |
+| `src/App.tsx` | Cornice, navigazione e pagine |
+| `src/circle.tsx` | Persone, amicizie, gruppi, consigli e novità: un solo caricamento, riletto dopo ogni azione e quando si torna nell'app |
+| `src/tracks.ts` | Ricerca e dati dei brani, solo in memoria |
+| `src/parts.tsx` | Componenti comuni |
+| `src/pages/` | Una pagina o un gruppo di pagine per file |
+| `src/account/` | Accesso, moduli, foto |
+| `supabase/migrations/` | Tabelle e regole, da eseguire in ordine |
+| `supabase/functions/spotify/` | Funzione server: ricerca e cache dei brani |
+| `supabase/tests/` | Prove delle regole e della funzione |
 | `src/ui.tsx`, `src/style.css` | Icone, logo, colori, sfumature, componenti |
-| `src/spotify/` | Collegamento (PKCE), brano in ascolto, player |
+| `src/spotify/` | Collegamento (PKCE), brano in ascolto (per M5), player, Brani che ti piacciono |
 | `src/push/`, `public/sw.js` | Notifiche; il service worker non tiene cache |
 | `scripts/` | Chiavi VAPID, notifica di prova, prova della ricerca |
 | `.github/workflows/pubblica.yml` | Test, build e pubblicazione su GitHub Pages |
@@ -70,6 +77,8 @@ La conferma dell'email resta spenta, perché il servizio gratuito scrive solo al
 
 Ogni contenuto ha una riga in `contents` con proprietario e visibilità. Un'unica funzione `can_view(content_id)` decide chi può vedere, e la usano tutte le regole: dettagli, commenti, voti, foto. Un domani basterà aggiungere il valore `public`.
 
+Nei gruppi conta farne parte in questo momento: chi esce conserva solo le proprie canzoni, senza i commenti. Chi riceve qualcosa di persona non vede gli altri destinatari. Tra persone iscritte nome, username, foto e descrizione sono visibili a tutte, altrimenti non ci si potrebbe trovare.
+
 Visibilità: `private`, `friends`, `group`, più `direct` per destinatari precisi. Il brief elenca le prime tre, ma consigli, 💌 e capsule hanno bisogno anche della quarta.
 
 ### Colori
@@ -90,7 +99,7 @@ Approvata il 24/12/2026, seconda versione sul riferimento fornito: diario aperto
 | Relazioni | `friendships` (due utenti, richiedente, stato), `groups`, `group_members` (ruolo: creatore, amministratore, membro), `group_invites` |
 | Contenuti | `contents` (tipo, proprietario, visibilità, gruppo, date), `content_recipients` |
 | Musica | `track_cache` (ID Spotify, titolo, artista, album, copertina, **scadenza**) |
-| Condivisioni | `song_shares` (ID brano, messaggio), `recommendations` (ID brano, messaggio), `mood_tags` (elenco fisso), `recommendation_tags` (da 1 a 3 per consiglio) |
+| Condivisioni | `song_shares` (ID brano, messaggio), `recommendations` (ID brano, messaggio, da 1 a 3 tag da un elenco fisso) |
 | Interazioni | `comments`, `reviews` (voto da 1 a 5 obbligatorio, testo facoltativo, una per persona), `notifications` |
 | Playlist | `playlists`, `playlist_tracks` (posizione, autore), `playlist_members` |
 | Diario | `capsules` (data di apertura), `capsule_contents` (lettera e descrizione), `capsule_tracks`, `capsule_photos`, `soundtrack_months` (unico per utente, anno e mese), `soundtrack_tracks` (posizione 1-3) |
@@ -195,7 +204,7 @@ Nessun segreto va scritto in chat. Le istruzioni passo passo arrivano con M0.
 
 | Prova | Esito |
 |---|---|
-| Test automatici | 12 su 12 superati (24/12/2026) |
+| Test automatici | 44 su 44 superati (24/12/2026) |
 | Build e controllo dei tipi | Riusciti |
 | Browser del PC: navigazione, caratteri, service worker, misura telefono e desktop | Riusciti, nessun blocco della Content Security Policy |
 | Player nell'app con accesso finto | Si carica e rifiuta l'accesso, come previsto |
@@ -205,6 +214,12 @@ Nessun segreto va scritto in chat. Le istruzioni passo passo arrivano con M0.
 | M1: regole del database su PostgreSQL in memoria | Superate (24/12/2026) |
 | M1: iscrizione, accesso, foto, inviti e recupero, con server simulato | 22 controlli superati |
 | M1: iscrizione senza invito e lettura dei dati da estranei, sul server vero | Rifiutate |
+| M2-M4: regole del database (estranei, ex amici, ex membri, destinatari) | 10 prove superate |
+| M2-M4: funzione `spotify` con risposte finte | 5 prove superate |
+| M2-M4: percorso di tre persone nell'app, con le regole vere su un database di prova | 49 controlli superati |
+| M2-M4: richieste dell'app e rifiuto degli estranei sul server vero | Riusciti |
+| M3: ricerca online | **Manca il segreto Spotify nella funzione** |
+| M4: salvataggio nei Brani che ti piacciono | **Da provare con un account vero** |
 | M1: due persone da due telefoni | **Da provare** |
 | M1: email di recupero password | **Manca il servizio SMTP** |
 | iPhone: audio a schermo bloccato, notifica ad app chiusa | **Da provare** |
@@ -220,4 +235,9 @@ Prove su iPhone (iOS 26.4.1), 24/12/2026:
 - **Tempi sbagliati nel player di iOS** (es. -43:26:19 per un brano di 2:37): il player di Spotify passa a iOS i millesimi come se fossero secondi (`setPositionState`, nel suo riquadro `sdk.scdn.co`). Non si può correggere dal nostro codice. In M3 provare `enableMediaSession: false`, valutando che cosa si perde (titolo, copertina, comandi).
 - Da provare: musica a schermo bloccato e con un'altra app aperta, collegamento dopo un'ora, podcast.
 
-Provare M1 da due telefoni e scegliere il servizio email. Poi M2.
+M5. Prima delle prove sui telefoni: inserire `SPOTIFY_CLIENT_SECRET` nella funzione e scegliere il servizio email.
+
+Note di costruzione:
+- Spotify ha tolto la lettura di più brani con una sola richiesta (febbraio 2026): la funzione li legge uno alla volta e li tiene in cache per un giorno. I dati scaduti vengono eliminati.
+- Il permesso per i Brani che ti piacciono si chiede solo al primo salvataggio.
+- Da aggiungere in M10: logo ufficiale di Spotify accanto ai contenuti; oggi c'è l'attribuzione a parole e "Apri su Spotify".

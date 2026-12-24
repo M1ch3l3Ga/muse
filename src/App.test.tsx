@@ -1,30 +1,114 @@
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { AccountContext, type Account } from './account/account'
-import { App, SECTIONS } from './App'
+import { App, Member, SECTIONS } from './App'
+import { CircleContext, describe as describeCircle, type CircleData, type Recommendation, type Review } from './circle'
+import { MOODS } from './pages/Recommendations'
+import { ago } from './parts'
 
 vi.stubGlobal('matchMedia', () => ({ matches: false }))
 
-const person = { id: '1', username: 'prova', name: 'élodie', bio: 'Ciao', avatar_path: null, is_admin: false }
+const person = { id: 'me', username: 'prova', name: 'élodie', bio: 'Ciao', avatar_path: null, is_admin: false }
+const other = { ...person, id: 'lei', username: 'lei', name: 'Nora' }
+const third = { ...person, id: 'terza', username: 'terza', name: 'Zoe' }
 const signedIn = (is_admin = false): Account => ({ state: 'ready', profile: { ...person, is_admin }, reload: async () => {} })
 
-const render = (path: string, account: Account = signedIn()) =>
-  renderToStaticMarkup(
+const TRACK = 'a'.repeat(22)
+const recommendation = (id: string, owner: string, to: string, reviews: Review[] = []): Recommendation => ({
+  id,
+  owner,
+  created_at: '2026-12-24T10:00:00Z',
+  recommendations: { track_id: TRACK, message: '<b>Senti</b>', tags: ['Felice'], reviews },
+  content_recipients: [{ user_id: to }],
+})
+const DATA: CircleData = {
+  people: [person, other, third],
+  friendships: [
+    { a: 'lei', b: 'me', requester: 'lei', accepted_at: '2026-12-24' },
+    { a: 'me', b: 'terza', requester: 'terza', accepted_at: null },
+  ],
+  groups: [
+    { id: 'g1', name: 'Treno', description: '', photo_path: null, group_members: [{ user_id: 'me', role: 'member' }, { user_id: 'lei', role: 'creator' }], group_invites: [] },
+    { id: 'g2', name: 'Pioggia', description: '', photo_path: null, group_members: [], group_invites: [{ user_id: 'me', invited_by: 'lei' }] },
+  ],
+  recommendations: [recommendation('r1', 'lei', 'me'), recommendation('r2', 'me', 'lei', [{ author: 'lei', stars: 4, body: 'Bella' }])],
+  notices: [{ id: 'n1', actor: 'lei', kind: 'review', content_id: 'r2', group_id: null, created_at: '2026-12-24T10:00:00Z', read_at: null }],
+}
+
+const render = (path: string, account: Account = signedIn(), data = DATA) => {
+  const circle = { ...describeCircle('me', data), stamp: 1, reload: async () => {} }
+  return renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
       <AccountContext value={account}>
-        <App />
+        <CircleContext value={circle}>{account.state === 'ready' ? <Member profile={account.profile} /> : <App />}</CircleContext>
       </AccountContext>
     </MemoryRouter>,
   )
+}
 
-test('ogni sezione ha il suo titolo, è segnata nella barra e dichiara la tappa', () => {
-  for (const { path, title, milestone } of SECTIONS) {
+test('ogni sezione ha il suo titolo ed è segnata nella barra', () => {
+  for (const { path, title } of SECTIONS) {
     const html = render(path)
-    expect(html).toContain(`<h1 tabindex="-1">${title}</h1>`)
-    expect(html).toContain(`Tappa prevista: ${milestone}.`)
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${title}</h1>`))
     expect(html.match(/aria-current="page"[^>]*href="([^"]+)"/)?.[1] ?? '').toBe(path)
   }
+})
+
+test('amici: richieste ricevute, amici e altre persone restano distinti', () => {
+  const { friends, incoming, outgoing } = describeCircle('me', DATA)
+  expect([friends, incoming, outgoing].map((l) => l.map((p) => p.id))).toEqual([['lei'], ['terza'], []])
+  expect(describeCircle('terza', DATA).outgoing.map((p) => p.id)).toEqual(['me'])
+  const html = render('/amici')
+  expect(html).toContain('Accetta')
+  expect(html).toContain('Conosci già tutti')
+  expect(render('/persone/lei')).toContain('Rimuovi dagli amici')
+  expect(render('/persone/me')).not.toContain('Aggiungi agli amici')
+})
+
+test('gruppi: un membro non vede i comandi di chi amministra, e un invito non apre il gruppo', () => {
+  expect(render('/gruppi')).toContain('Ti invita Nora')
+  const html = render('/gruppi/g1')
+  expect(html).toContain('Esci dal gruppo')
+  for (const text of ['Gestisci', 'Invita un amico', 'Modifica gruppo', 'Elimina']) expect(html).not.toContain(text)
+  expect(render('/gruppi/g1/modifica')).toContain('non disponibile')
+  expect(render('/gruppi/g2')).toContain('non disponibile')
+})
+
+test('consigli: da valutare in Home, recensione visibile a chi ha consigliato', () => {
+  const home = render('/')
+  expect(home).toContain('Consigliata a te')
+  expect(home).toContain('5 stelle')
+  expect(home).toContain('&lt;b&gt;Senti&lt;/b&gt;')
+  // Un consiglio da valutare e una novità.
+  expect(home).toMatch(/class="badge">2</)
+  expect(render('/consigli/r2')).toContain('4 stelle su 5')
+  expect(render('/consigli/r1')).toContain('Quanto ti piace')
+  expect(render('/consigli/nulla')).toContain('non è disponibile')
+})
+
+test('condividere e consigliare: destinatari, gruppi e mood', () => {
+  const share = render(`/brano/${TRACK}/condividi?gruppo=g1`)
+  expect(share).toMatch(/aria-pressed="true">Treno</)
+  expect(share).not.toContain('Pioggia')
+  const advise = render(`/brano/${TRACK}/consiglia`)
+  for (const mood of MOODS) expect(advise).toContain(`>${mood}<`)
+  expect(advise).toMatch(/<button disabled="">Invia il consiglio/)
+  expect(render('/brano/corto')).toContain('Brano non trovato')
+})
+
+test('l’elenco dei mood è lo stesso del database', () => {
+  const sql = readFileSync('supabase/migrations/0003_canzoni_consigli.sql', 'utf8')
+  const list = sql.match(/tags <@ array\[([^\]]+)\]/)![1]
+  expect([...list.matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual(MOODS)
+})
+
+test('date relative', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z')
+  expect(['2026-12-24T12:00:05Z', '2026-12-24T11:40:00Z', '2026-12-24T09:00:00Z', '2026-12-23T12:00:00Z', '2026-11-01T12:00:00Z'].map((d) => ago(d, now))).toEqual([
+    'adesso', '20 minuti fa', '3 ore fa', 'ieri', '1 novembre 2026',
+  ])
 })
 
 test('un indirizzo sconosciuto propone di tornare alla Home', () => {
@@ -45,7 +129,7 @@ test('senza accesso non si vede nessuna sezione', () => {
     expect(html).not.toContain('<nav')
     expect(html).not.toContain('Il tuo profilo')
   }
-  for (const path of ['/', '/profile', '/profile/inviti', '/prove']) {
+  for (const path of ['/', '/profile', '/profile/inviti', '/amici', '/gruppi/g1']) {
     expect(render(path, { state: 'signed-out' })).not.toContain('<h1')
   }
 })

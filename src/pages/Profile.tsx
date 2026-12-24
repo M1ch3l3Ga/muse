@@ -3,31 +3,56 @@ import { Link, useNavigate } from 'react-router'
 import { PROFILE_FIELDS, signOut, useProfile, type Profile as Person } from '../account/account'
 import { cleanUsername, errorText, inviteLink, MAX_MEMBERS, supabase, USERNAME } from '../account/client'
 import { Field, Form } from '../account/form'
-import { changePhoto } from '../account/photo'
+import { changePhoto, type Bucket } from '../account/photo'
+import { useCircle } from '../circle'
+import { Avatar, Message } from '../parts'
+import { authorizedAt } from '../spotify/auth'
+import { Posts } from './Posts'
 
-export function Avatar({ person, large }: { person: Person; large?: boolean }) {
-  const [photo, setPhoto] = useState<{ path: string; url: string }>()
-  const path = person.avatar_path
-  useEffect(() => {
-    if (!path) return
-    let current = true
-    void supabase()
-      .storage.from('avatars')
-      .createSignedUrl(path, 3600)
-      .then(({ data }) => current && data && setPhoto({ path, url: data.signedUrl }))
-    return () => {
-      current = false
-    }
-  }, [path])
+/** Sceglie, riduce e salva la foto di un profilo o l'immagine di un gruppo. */
+export function PhotoButton({
+  bucket,
+  id,
+  current,
+  saved,
+}: {
+  bucket: Bucket
+  id: string
+  current: string | null
+  saved: () => Promise<void>
+}) {
+  const [uploading, setUploading] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
   return (
-    <span className={large ? 'avatar large' : 'avatar'}>
-      {path && photo?.path === path ? <img src={photo.url} alt="" /> : <span aria-hidden="true">{[...person.name][0].toUpperCase()}</span>}
-    </span>
+    <div className="stack">
+      <label className="button secondary">
+        {uploading ? 'Un momento…' : current ? 'Cambia foto' : 'Aggiungi una foto'}
+        <input
+          className="hidden"
+          type="file"
+          accept="image/*"
+          disabled={uploading}
+          onChange={async (event) => {
+            const input = event.currentTarget
+            const file = input.files?.[0]
+            if (!file) return
+            setUploading(true)
+            setMessage(await changePhoto(bucket, id, current, file))
+            await saved()
+            setUploading(false)
+            input.value = ''
+          }}
+        />
+      </label>
+      <Message>{message}</Message>
+    </div>
   )
 }
 
 export function Profile() {
   const { profile } = useProfile()
+  const { friends, incoming, groups, invitedTo } = useCircle()
+  const waiting = (n: number, one: string, many: string) => (n === 0 ? '' : `, ${n} ${n === 1 ? one : many}`)
   return (
     <>
       <div className="person">
@@ -38,15 +63,38 @@ export function Profile() {
         </div>
       </div>
       {profile.bio && <p className="say">{profile.bio}</p>}
-      <Link className="button secondary" to="/profile/modifica">
-        Modifica profilo
-      </Link>
-      {profile.is_admin && (
-        <Link className="button secondary" to="/profile/inviti">
-          Inviti a MUSE
+      <div className="menu">
+        <Link to="/amici">
+          <b>Amici</b>
+          <span className="small">
+            {friends.length === 1 ? '1 persona' : `${friends.length} persone`}
+            {waiting(incoming.length, 'richiesta in attesa', 'richieste in attesa')}
+          </span>
         </Link>
-      )}
-      <p className="box small">Amici e gruppi arrivano con la tappa M2.</p>
+        <Link to="/gruppi">
+          <b>Gruppi</b>
+          <span className="small">
+            {groups.length === 1 ? '1 gruppo' : `${groups.length} gruppi`}
+            {waiting(invitedTo.length, 'invito in attesa', 'inviti in attesa')}
+          </span>
+        </Link>
+        <Link to="/profile/spotify">
+          <b>Spotify</b>
+          <span className="small">{authorizedAt() ? 'Collegato' : 'Non collegato'}</span>
+        </Link>
+        {profile.is_admin && (
+          <Link to="/profile/inviti">
+            <b>Inviti a MUSE</b>
+            <span className="small">Solo per chi amministra</span>
+          </Link>
+        )}
+        <Link to="/profile/modifica">
+          <b>Modifica profilo</b>
+          <span className="small">Foto, nome, username e descrizione</span>
+        </Link>
+      </div>
+      <h2>Canzoni condivise</h2>
+      <Posts owner={profile.id} empty="Ancora nessuna." />
       <button className="text" onClick={() => void signOut()}>
         Esci
       </button>
@@ -57,35 +105,12 @@ export function Profile() {
 export function EditProfile() {
   const { profile, reload } = useProfile()
   const navigate = useNavigate()
-  const [uploading, setUploading] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
   return (
     <>
       <h1 tabIndex={-1}>Modifica profilo</h1>
       <div className="person">
         <Avatar person={profile} large />
-        <label className="button secondary">
-          {uploading ? 'Un momento…' : profile.avatar_path ? 'Cambia foto' : 'Aggiungi una foto'}
-          <input
-            className="hidden"
-            type="file"
-            accept="image/*"
-            disabled={uploading}
-            onChange={async (event) => {
-              const input = event.currentTarget
-              const file = input.files?.[0]
-              if (!file) return
-              setUploading(true)
-              setMessage(await changePhoto(profile, file))
-              await reload()
-              setUploading(false)
-              input.value = ''
-            }}
-          />
-        </label>
-      </div>
-      <div role="status" className="stack">
-        {message && <p className="warning">{message}</p>}
+        <PhotoButton bucket="avatars" id={profile.id} current={profile.avatar_path} saved={reload} />
       </div>
       <Form
         action="Salva"
