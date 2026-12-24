@@ -1,14 +1,14 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 
-const CSP = [
+const csp = (supabase: string) => [
   "default-src 'none'",
   "script-src 'self' https://sdk.scdn.co",
   'frame-src https://sdk.scdn.co https://open.spotify.com',
   "style-src 'self'",
   "font-src 'self'",
-  "img-src 'self' https://*.scdn.co https://*.spotifycdn.com",
-  "connect-src 'self' https://accounts.spotify.com https://api.spotify.com",
+  `img-src 'self' https://*.scdn.co https://*.spotifycdn.com ${supabase}`,
+  `connect-src 'self' https://accounts.spotify.com https://api.spotify.com ${supabase}`,
   "manifest-src 'self'",
   "worker-src 'self'",
   "base-uri 'none'",
@@ -16,24 +16,24 @@ const CSP = [
 ].join('; ')
 
 // Solo nella build: in sviluppo Vite usa script inline.
-const csp: Plugin = {
+const cspTag = (supabase: string): Plugin => ({
   name: 'csp',
   apply: 'build',
   transformIndexHtml: () => [
     {
       tag: 'meta',
-      attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP },
+      attrs: { 'http-equiv': 'Content-Security-Policy', content: csp(supabase) },
       injectTo: 'head-prepend',
     },
   ],
-}
+})
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: '/muse/',
-  plugins: [react(), csp],
+  plugins: [react(), cspTag(loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL ?? '')],
   // Niente file incorporati come data: la CSP non li ammette.
   build: { assetsInlineLimit: 0 },
   // Spotify non accetta "localhost" come redirect URI.
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
-})
+}))

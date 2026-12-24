@@ -35,7 +35,14 @@ Ogni push su `main` esegue test, build e pubblicazione.
 
 ### 3. Supabase
 
-Serve da M1. Conviene creare il progetto allora: quelli gratuiti vanno in pausa dopo una settimana di scarsa attività.
+1. Crea un progetto gratuito `muse` in Europa. La password del database la conosce solo chi lo crea.
+2. **SQL Editor:** esegui i file di `supabase/migrations/` in ordine.
+3. **Authentication > Sign In / Providers > Email:** spegni "Confirm email" e imposta la password minima a 8 caratteri. Le iscrizioni restano accese: senza invito le blocca il database.
+4. **Authentication > URL Configuration:** Site URL `https://m1ch3l3ga.github.io/muse/`.
+5. **Settings > API Keys:** copia indirizzo e chiave `publishable` in `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`, in `.env.local` e tra le variabili di GitHub. La chiave `secret` non serve e non va copiata.
+6. **SQL Editor:** esegui `supabase/primo-invito.sql` e apri `.../muse/#/invito/<codice>` per creare l'account di chi amministra.
+
+**Recupero password:** serve un servizio email (SMTP) in Authentication > Emails. Il modello "Reset password" deve puntare a `{{ .SiteURL }}#/nuova-password/{{ .TokenHash }}`. Finché manca, il recupero non funziona.
 
 ### Chiavi per le notifiche
 
@@ -82,7 +89,7 @@ Richiede Node.js 24 o successivo. La prima volta: `npm ci`.
 | Comando | Cosa fa |
 | --- | --- |
 | `npm run dev` | App su `http://127.0.0.1:5173/muse/` |
-| `npm test` | Test automatici |
+| `npm test` | Test automatici, comprese le regole del database su PostgreSQL in memoria |
 | `npm run build` | Controllo dei tipi e build in `dist/` |
 | `npm run preview` | Build su `http://127.0.0.1:4173/muse/` |
 

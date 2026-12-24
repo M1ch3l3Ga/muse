@@ -85,6 +85,19 @@ button, .button { border: 0; min-height: 50px; border-radius: 25px; padding: 0 1
 button:disabled { background: var(--midnight); color: var(--muted); cursor: default; }
 .secondary { background: var(--deep); color: var(--text); }
 textarea { width: 100%; font: 16px/1.4 ui-monospace, monospace; background: var(--midnight); color: var(--text); border: 1px solid var(--steel); border-radius: 12px; padding: 10px; resize: none; }
+.text { background: none; color: var(--ice); padding: 0; min-height: 44px; display: inline-flex; align-items: center; justify-self: start; font-weight: 600; }
+.text:disabled { background: none; }
+form { display: grid; gap: 16px; }
+.field { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+.field input { width: 100%; min-height: 50px; font: 16px/1.4 'Instrument Sans', system-ui, sans-serif; background: var(--midnight); color: var(--text); border: 1px solid var(--steel); border-radius: 12px; padding: 0 14px; }
+.hidden { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.button:focus-within { outline: 2px solid var(--text); outline-offset: 3px; }
+.person { display: flex; align-items: center; gap: 14px; }
+.row { display: flex; align-items: center; justify-content: space-between; }
+.link { user-select: all; overflow-wrap: anywhere; }
+.avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; overflow: hidden; background: var(--deep); display: grid; place-items: center; font: 20px/1 Marcellus, Georgia, serif; }
+.avatar.large { width: 84px; height: 84px; font-size: 36px; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
 .progress { display: grid; gap: 4px; }
 progress { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--midnight); }
 progress::-webkit-progress-bar { background: var(--midnight); }

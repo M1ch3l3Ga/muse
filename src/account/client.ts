@@ -1,0 +1,42 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+const url: string = import.meta.env.VITE_SUPABASE_URL ?? ''
+const key: string = import.meta.env.VITE_SUPABASE_KEY ?? ''
+
+export const isConfigured = Boolean(url && key)
+
+let client: SupabaseClient | undefined
+export function supabase(): SupabaseClient {
+  // L'indirizzo non va letto da Supabase: anche Spotify torna con "?code=".
+  client ??= createClient(url, key, { auth: { detectSessionInUrl: false } })
+  return client
+}
+
+export const MAX_MEMBERS = 6
+export const USERNAME = /^[a-z0-9_.]{3,24}$/
+export const cleanUsername = (text: string) => text.trim().toLowerCase().replace(/^@/, '')
+
+export const inviteLink = (code: string) =>
+  `${location.origin}${import.meta.env.BASE_URL}#/invito/${code}`
+
+const MESSAGES: Record<string, string> = {
+  invalid_credentials: 'Email o password non corrette.',
+  user_already_exists: 'Esiste già un account con questa email. Prova ad accedere.',
+  email_exists: 'Esiste già un account con questa email. Prova ad accedere.',
+  email_address_invalid: 'Controlla l’indirizzo email.',
+  validation_failed: 'Controlla l’indirizzo email.',
+  weak_password: 'Password troppo debole: scegline una più lunga.',
+  same_password: 'Scegli una password diversa da quella attuale.',
+  otp_expired: 'Questo link è scaduto o è già stato usato. Chiedine uno nuovo.',
+  over_request_rate_limit: 'Troppi tentativi. Riprova tra qualche minuto.',
+  over_email_send_rate_limit: 'Troppe email richieste. Riprova più tardi.',
+  '23505': 'Questo username è già in uso.',
+}
+
+/** Trasforma un errore di Supabase in una frase comprensibile. */
+export function errorText(error: { code?: string; message?: string }): string {
+  if (error.message?.includes('members_limit')) {
+    return `Tra persone e inviti aperti siete già in ${MAX_MEMBERS}. Annulla un invito per crearne un altro.`
+  }
+  return MESSAGES[error.code ?? ''] ?? 'Qualcosa non ha funzionato. Controlla la connessione e riprova.'
+}

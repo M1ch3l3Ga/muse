@@ -56,13 +56,15 @@ Fonte: [WebKit](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-i
 
 - **App:** React, TypeScript, Vite, CSS semplice. PWA con barra inferiore su telefono e laterale su desktop.
 - **Dati:** Supabase con Auth, PostgreSQL, Storage privato e RLS su ogni tabella.
-- **Funzioni server (Supabase Edge Functions):** iscrizione con invito, ricerca Spotify, rinnovo della cache, invio notifiche. I segreti stanno solo qui.
+- **Funzioni server (Supabase Edge Functions), da M3:** ricerca Spotify, rinnovo della cache, invio notifiche. I segreti stanno solo qui.
 - **Hosting: GitHub Pages** (deciso il 24/12/2026), indirizzo previsto `https://m1ch3l3ga.github.io/muse/`. Con l'account gratuito il repository è pubblico: niente segreti, nomi reali o dati personali nel codice. I dati restano protetti da Supabase, non dal repository. Pages non gestisce i percorsi interni di un'app, quindi gli indirizzi usano `#` (es. `/muse/#/brano/…`). Cambiare indirizzo dopo obbliga a reinstallare l'app e a riattivare le notifiche.
 - **Dipendenze nuove, tutte gratuite:** `@supabase/supabase-js` (dati e login), `react-router` (navigazione e apertura del brano dalla notifica), `@fontsource/marcellus` e `@fontsource/instrument-sans` (caratteri inclusi nell'app, senza chiamare Google), Supabase CLI (migrazioni e test, solo sviluppo).
 
 ### Iscrizione solo con invito
 
-La registrazione pubblica resta disattivata. Solo l'amministratrice può invitare: genera un link monouso con scadenza e lo manda come vuole. Una funzione server controlla il link e crea l'account. Nel database si conserva solo l'impronta del codice.
+Solo l'amministratrice può invitare: genera un link monouso, valido 7 giorni, e lo manda come vuole. Il controllo è nel database: ogni nuovo account consuma un invito nella stessa operazione che lo crea, altrimenti la creazione viene annullata, anche per chi chiama direttamente il server. Così non serve una funzione server con la chiave segreta. Si conserva solo l'impronta del codice. Persone e inviti aperti insieme non superano 6.
+
+La conferma dell'email resta spenta, perché il servizio gratuito scrive solo al team del progetto: chi sbaglia l'indirizzo non può recuperare la password.
 
 ### Privacy: un solo punto di controllo
 
@@ -198,12 +200,24 @@ Nessun segreto va scritto in chat. Le istruzioni passo passo arrivano con M0.
 | Browser del PC: navigazione, caratteri, service worker, misura telefono e desktop | Riusciti, nessun blocco della Content Security Policy |
 | Player nell'app con accesso finto | Si carica e rifiuta l'accesso, come previsto |
 | Riquadro Spotify senza accesso | Si carica, offre solo l'anteprima |
-| Ricerca dal server | **Non eseguita**: serve l'app Spotify |
-| iPhone, audio, notifica reale, account Spotify vero | **Non eseguiti** |
-| Pubblicazione su GitHub Pages | **Non eseguita**: serve il repository |
+| Ricerca dal server | Riuscita (24/12/2026) |
+| iPhone: accesso Spotify, brano intero, notifica reale | Riusciti (24/12/2026) |
+| M1: regole del database su PostgreSQL in memoria | Superate (24/12/2026) |
+| M1: iscrizione, accesso, foto, inviti e recupero, con server simulato | 22 controlli superati |
+| M1: iscrizione senza invito e lettura dei dati da estranei, sul server vero | Rifiutate |
+| M1: due persone da due telefoni | **Da provare** |
+| M1: email di recupero password | **Manca il servizio SMTP** |
+| iPhone: audio a schermo bloccato, notifica ad app chiusa | **Da provare** |
+| Pubblicazione su GitHub Pages | Riuscita (24/12/2026) |
 
 ## 9. Prossimo passo
 
 Fatto il 24/12/2026: app Spotify e repository creati; ricerca dal server riuscita (token senza utente, 10 risultati, pagina successiva). Il collegamento Spotify di ogni persona dura al massimo 180 giorni, poi va rifatto (valore indicato nella dashboard).
 
-Eseguire le prove di M0 su iPhone. Poi M1.
+Prove su iPhone (iOS 26.4.1), 24/12/2026:
+- Player A, brano intero nell'app: riuscito. Player B, riquadro: funziona con anteprima.
+- Notifiche: attivazione riuscita; notifica di prova arrivata sul telefono (confermato). Da provare a telefono bloccato e app chiusa.
+- **Tempi sbagliati nel player di iOS** (es. -43:26:19 per un brano di 2:37): il player di Spotify passa a iOS i millesimi come se fossero secondi (`setPositionState`, nel suo riquadro `sdk.scdn.co`). Non si può correggere dal nostro codice. In M3 provare `enableMediaSession: false`, valutando che cosa si perde (titolo, copertina, comandi).
+- Da provare: musica a schermo bloccato e con un'altra app aperta, collegamento dopo un'ora, podcast.
+
+Provare M1 da due telefoni e scegliere il servizio email. Poi M2.
