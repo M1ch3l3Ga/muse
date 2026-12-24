@@ -78,9 +78,15 @@ export function Back({ to, children = 'Indietro' }: { to: string; children?: Rea
 export function Confirm({ label, sure, disabled, act }: { label: string; sure: string; disabled?: boolean; act: () => void }) {
   const [asked, setAsked] = useState(false)
   return (
-    <button type="button" className="text" disabled={disabled} onBlur={() => setAsked(false)} onClick={() => (asked ? act() : setAsked(true))}>
-      {asked ? sure : label}
-    </button>
+    <>
+      <button type="button" className="text" disabled={disabled} onBlur={() => setAsked(false)} onClick={() => (asked ? act() : setAsked(true))}>
+        {asked ? sure : label}
+      </button>
+      {/* Il cambio di etichetta di un pulsante non viene letto da solo. */}
+      <span role="status" className="unseen">
+        {asked && sure}
+      </span>
+    </>
   )
 }
 

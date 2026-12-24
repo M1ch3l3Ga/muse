@@ -19,6 +19,7 @@ import { Advise, Share, Song } from './pages/Song'
 import { Diary, EditMonth, OwnMonth, SharedMonth, Soundtrack } from './pages/Soundtrack'
 import { Spotify } from './pages/Spotify'
 import { Avatar } from './parts'
+import { tidyPhotos } from './photos'
 import { refreshPush } from './push/subscribe'
 import { Icon, Logo, type IconName } from './ui'
 
@@ -120,13 +121,23 @@ function Frame({ profile, waiting = 0, children }: { profile?: ProfileData; wait
   const first = useRef(true)
 
   // A ogni cambio di pagina si riparte dall'alto, anche per chi usa lo screen reader.
+  // Il titolo può arrivare dopo, con i dati: in quel caso non si toglie il fuoco a chi sta già usando la pagina.
   useEffect(() => {
-    if (first.current) {
-      first.current = false
-      return
+    const page = main.current!
+    let waiting = !first.current
+    first.current = false
+    if (waiting) scrollTo(0, 0)
+    const update = (late: boolean) => {
+      const title = page.querySelector('h1')
+      document.title = title?.textContent ? `${title.textContent} | MUSE` : 'MUSE'
+      if (!waiting || !title) return
+      waiting = false
+      if (!late || !page.contains(document.activeElement)) title.focus({ preventScroll: true })
     }
-    scrollTo(0, 0)
-    main.current?.querySelector('h1')?.focus({ preventScroll: true })
+    update(false)
+    const observer = new MutationObserver(() => update(true))
+    observer.observe(page, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
   }, [pathname])
 
   return (
@@ -171,6 +182,7 @@ export function Member({ profile }: { profile: ProfileData }) {
   const { toReview, unread, unreadHearts } = useCircle()
   useEffect(() => {
     refreshPush().catch((error) => console.error('Iscrizione alle notifiche non aggiornata', error))
+    tidyPhotos().catch((error) => console.error('Foto senza uso non eliminate', error))
   }, [profile.id])
   return (
     <Frame profile={profile} waiting={toReview.length + unread + unreadHearts}>

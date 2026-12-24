@@ -81,6 +81,16 @@ export function PhotoField({ shots, set, most }: { shots: Shot[]; set: (shots: S
 
 type Saved = { data: unknown; error: { code?: string; message?: string } | null }
 
+/** Toglie dall'archivio le proprie foto che nessun contenuto usa più. */
+export async function tidyPhotos(): Promise<void> {
+  const { data, error } = await supabase().rpc('unused_files')
+  if (error) throw error
+  const files = data as { bucket: string; path: string }[]
+  for (const bucket of new Set(files.map((file) => file.bucket))) {
+    await supabase().storage.from(bucket).remove(files.filter((file) => file.bucket === bucket).map((file) => file.path))
+  }
+}
+
 /** Carica le foto nuove, salva il contenuto che le usa e toglie i file rimasti senza uso, comunque vada. */
 export async function saveWithPhotos(me: string, shots: Shot[], before: string[], save: (paths: string[]) => PromiseLike<Saved>): Promise<Saved> {
   const storage = supabase().storage.from('photos')

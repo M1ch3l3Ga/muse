@@ -240,7 +240,16 @@ export function Group() {
           label="Elimina il gruppo"
           sure="Elimina gruppo e tutto ciò che contiene"
           disabled={busy}
-          act={() => void run(() => supabase().from('groups').delete().eq('id', gid), () => navigate('/gruppi', { replace: true }))}
+          act={() =>
+            void run(
+              async () => {
+                // Prima l'immagine: eliminato il gruppo, nessuno potrebbe più toglierla.
+                if (group.photo_path) await supabase().storage.from('groups').remove([group.photo_path])
+                return supabase().from('groups').delete().eq('id', gid)
+              },
+              () => navigate('/gruppi', { replace: true }),
+            )
+          }
         />
       ) : (
         <Confirm

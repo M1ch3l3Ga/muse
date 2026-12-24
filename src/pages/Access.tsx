@@ -154,6 +154,8 @@ export function NewPassword() {
           }
           const { error } = await supabase().auth.updateUser({ password })
           if (error) return errorText(error)
+          // Chi avesse la password vecchia, o un telefono perso, non resta dentro.
+          await supabase().auth.signOut({ scope: 'others' })
           navigate('/', { replace: true })
           return null
         }}

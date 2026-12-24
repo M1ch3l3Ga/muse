@@ -7,6 +7,8 @@ senti-questa-prototipo*.html
 .env.*
 !.env.example
 iscrizione*.json
+MUSE-copie/
+ripristino.sql
 
 node_modules/
 dist/

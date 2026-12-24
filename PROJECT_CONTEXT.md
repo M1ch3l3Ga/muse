@@ -1,6 +1,6 @@
 # MUSE: contesto del progetto
 
-Stato: **da M1 a M9 scritte e pubblicate** (24/12/2026). Le prove con persone vere sui telefoni si fanno tutte insieme, su richiesta del proprietario. Prossima tappa: M10.
+Stato: **versione 1.0, da M1 a M10 scritte e pubblicate** (24/12/2026). Di M10 mancano le prove con persone vere sui due telefoni, che può fare solo il proprietario, e il logo di Spotify.
 Ultimo aggiornamento: 24 dicembre 2026.
 
 ## 1. Struttura dei file
@@ -23,7 +23,8 @@ Ultimo aggiornamento: 24 dicembre 2026.
 | `src/ui.tsx`, `src/style.css` | Icone, logo, colori, sfumature, componenti |
 | `src/spotify/` | Collegamento (PKCE), brano in ascolto, player, Brani che ti piacciono, trasferimento delle playlist |
 | `src/push/`, `public/sw.js` | Notifiche; il service worker non tiene cache |
-| `scripts/` | Chiavi VAPID, notifica di prova, prova della ricerca |
+| `scripts/copia.ts`, `scripts/backup.ts` | Copia di sicurezza e ripristino |
+| `scripts/` (altri) | Chiavi VAPID, notifica di prova, prova della ricerca |
 | `.github/workflows/pubblica.yml` | Test, build e pubblicazione su GitHub Pages |
 | `mockup/` | Mockup e originali dell'icona, esclusi da Git |
 
@@ -209,7 +210,7 @@ Nessun segreto va scritto in chat. Le istruzioni passo passo arrivano con M0.
 
 | Prova | Esito |
 |---|---|
-| Test automatici | 69 su 69 superati (24/12/2026) |
+| Test automatici | 73 su 73 superati (24/12/2026) |
 | Build e controllo dei tipi | Riusciti |
 | Browser del PC: navigazione, caratteri, service worker, misura telefono e desktop | Riusciti, nessun blocco della Content Security Policy |
 | Player nell'app con accesso finto | Si carica e rifiuta l'accesso, come previsto |
@@ -227,6 +228,12 @@ Nessun segreto va scritto in chat. Le istruzioni passo passo arrivano con M0.
 | M5: funzione `push` con risposte finte: cifratura riaperta con la libreria dei browser, firma verificata | 5 prove superate |
 | M5-M9: percorso nell'app con regole vere su un database di prova; Spotify e player simulati | 58 controlli superati, M1-M4 ripetute: 47 superati |
 | M5-M9: database, funzione `push`, avvisi e controllo giornaliero sul server vero | Attivi; estranei rifiutati |
+| M10: percorsi M1-M9 ripetuti nel browser | 105 controlli superati |
+| M10: accessibilità con axe su 37 pagine, a 375 e 320 px | Nessuna violazione, nessuno sbordo, tocchi da almeno 44 px |
+| M10: copia e ripristino su database di prova, con tutte le tabelle | Contenuto identico, regole attive |
+| M10: lettura della copia sul server vero | Funziona, vietata a estranei e iscritti |
+| M10: Security Advisor di Supabase | Nessun errore; gli avvisi riguardano funzioni aperte di proposito, che controllano da sé i permessi |
+| M10: `npm run copia` con la chiave vera, ripristino in un progetto vero | **Da provare** |
 | M5: notifica vera | **Manca `VAPID_PRIVATE_KEY` nella funzione** |
 | M6: trasferimento su Spotify e ascolto in sequenza | **Da provare con un account vero** |
 | M3: ricerca online | **Manca il segreto Spotify nella funzione** |
@@ -243,10 +250,10 @@ Fatto il 24/12/2026: app Spotify e repository creati; ricerca dal server riuscit
 Prove su iPhone (iOS 26.4.1), 24/12/2026:
 - Player A, brano intero nell'app: riuscito. Player B, riquadro: funziona con anteprima.
 - Notifiche: attivazione riuscita; notifica di prova arrivata sul telefono (confermato). Da provare a telefono bloccato e app chiusa.
-- **Tempi sbagliati nel player di iOS** (es. -43:26:19 per un brano di 2:37): il player di Spotify passa a iOS i millesimi come se fossero secondi (`setPositionState`, nel suo riquadro `sdk.scdn.co`). Non si può correggere dal nostro codice. In M3 provare `enableMediaSession: false`, valutando che cosa si perde (titolo, copertina, comandi).
+- **Tempi sbagliati nel player di iOS** (es. -43:26:19 per un brano di 2:37): il player di Spotify passa a iOS i millesimi come se fossero secondi (`setPositionState`, nel suo riquadro `sdk.scdn.co`). Non si può correggere dal nostro codice. Spegnere `enableMediaSession` toglierebbe titolo, copertina e comandi: lasciato acceso.
 - Da provare: musica a schermo bloccato e con un'altra app aperta, collegamento dopo un'ora, podcast.
 
-M10. Prima delle prove sui telefoni: inserire nei segreti di Supabase `SPOTIFY_CLIENT_SECRET` e `VAPID_PRIVATE_KEY`, e scegliere il servizio email. L'elenco delle prove è nel README.
+Prima delle prove sui telefoni: inserire nei segreti di Supabase `SPOTIFY_CLIENT_SECRET` e `VAPID_PRIVATE_KEY`, e scegliere il servizio email. L'elenco delle prove è nel README.
 
 Note di costruzione:
 - Spotify ha tolto la lettura di più brani con una sola richiesta (febbraio 2026): la funzione li legge uno alla volta e li tiene in cache per un giorno. I dati scaduti vengono eliminati.
@@ -254,5 +261,6 @@ Note di costruzione:
 - Una capsula chiusa non è leggibile da nessuno, foto e canzoni comprese: l'app capisce che è chiusa perché il server non le consegna. Si apre alla mezzanotte italiana; l'avviso parte alle 7:00 UTC.
 - Le notifiche non lette entro un'ora dalla nascita non partono più: restano in Inbox. Richieste di amicizia solo in Inbox.
 - La copia su Spotify non può essere eliminata da MUSE: "Scollega" la fa solo dimenticare.
-- Eliminando un gruppo spariscono i suoi contenuti; i file delle foto altrui restano nell'archivio, illeggibili agli altri. Da pulire in M10.
-- Da aggiungere in M10: logo ufficiale di Spotify accanto ai contenuti; oggi c'è l'attribuzione a parole e "Apri su Spotify".
+- Eliminando un gruppo spariscono i suoi contenuti; ognuno ripulisce i propri file rimasti senza uso alla prima apertura dell'app, dopo un giorno.
+- Una tabella nuova va aggiunta a `ORDER` in `scripts/copia.ts`: altrimenti il ripristino si rifiuta di partire e un test fallisce.
+- Manca il logo ufficiale di Spotify accanto ai contenuti, richiesto dalle sue regole (minimo 70 px, bianco su sfondo scuro): oggi c'è l'attribuzione a parole. Il file va scaricato dal sito di Spotify.

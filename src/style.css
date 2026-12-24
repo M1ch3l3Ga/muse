@@ -4,6 +4,7 @@
   --midnight: #101a30;
   --deep: #172b50;
   --steel: #344e80;
+  --line: #5f7cad;
   --ice: #819bc5;
   --text: #e9effa;
   --muted: #a3b5d4;
@@ -47,6 +48,7 @@
   color: var(--text);
   background: var(--black);
 }
+html { scroll-padding: 20px 0 120px; }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; }
 /* Sfondo fermo mentre si scorre: background-attachment: fixed non è affidabile su iOS. */
@@ -75,7 +77,9 @@ nav a[aria-current]::before { content: ''; position: absolute; top: -6px; width:
 .say { font: 20px/1.4 Marcellus, Georgia, serif; }
 .small, .label { font-size: 14px; color: var(--muted); }
 .stack { display: grid; gap: 12px; }
-.stack:empty, [role='status']:empty { display: none; }
+.stack:empty { display: none; }
+/* Fuori dal flusso ma presente: uno screen reader ne segue i cambiamenti solo se esiste già. */
+[role='status']:empty { display: block; position: absolute; }
 .warning { border: 1px solid var(--steel); border-radius: 12px; padding: 10px 12px; }
 .track { display: flex; gap: 13px; align-items: center; }
 .track > span:last-child, .person > span:last-child { display: grid; gap: 2px; }
@@ -86,11 +90,11 @@ nav a[aria-current]::before { content: ''; position: absolute; top: -6px; width:
 button, .button { border: 0; min-height: 50px; border-radius: 25px; padding: 0 18px; background: var(--ice); color: var(--black); font: inherit; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; text-align: center; }
 button:disabled { background: var(--midnight); color: var(--muted); cursor: default; }
 .secondary { background: var(--deep); color: var(--text); }
-.text { background: none; color: var(--ice); padding: 0; min-height: 44px; display: inline-flex; align-items: center; justify-self: start; font-weight: 600; }
+.text { background: none; color: var(--ice); padding: 0; min-height: 44px; min-width: 44px; flex: none; display: inline-flex; align-items: center; justify-content: flex-start; justify-self: start; font-weight: 600; }
 .text:disabled { background: none; }
 form { display: grid; gap: 16px; }
 .field { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
-.field input, .field textarea { width: 100%; min-height: 50px; font: 16px/1.4 'Instrument Sans', system-ui, sans-serif; background: var(--midnight); color: var(--text); border: 1px solid var(--steel); border-radius: 12px; padding: 0 14px; }
+.field input, .field textarea { width: 100%; min-height: 50px; font: 16px/1.4 'Instrument Sans', system-ui, sans-serif; background: var(--midnight); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; }
 .field textarea { padding: 12px 14px; resize: vertical; }
 ::placeholder { color: var(--muted); opacity: 1; }
 .hidden { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -137,7 +141,7 @@ iframe { width: 100%; border: 0; border-radius: 12px; display: block; }
 .switch { justify-content: space-between; gap: 14px; padding: 6px 0; border-radius: 4px; background: none; color: var(--text); font-weight: 400; text-align: left; }
 .switch:disabled { background: none; color: var(--text); }
 .switch span { display: grid; }
-.switch i { position: relative; flex: none; width: 50px; height: 30px; border-radius: 15px; background: var(--midnight); border: 1px solid var(--steel); }
+.switch i { position: relative; flex: none; width: 50px; height: 30px; border-radius: 15px; background: var(--midnight); border: 1px solid var(--line); }
 .switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); }
 .switch[aria-checked='true'] i { background: var(--ice); }
 .switch[aria-checked='true'] i::after { left: 23px; background: var(--black); }
@@ -164,7 +168,7 @@ iframe { width: 100%; border: 0; border-radius: 12px; display: block; }
 .months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px; }
 .months > * { display: grid; gap: 6px; align-content: start; text-align: center; font-size: 14px; }
 .months .photo, .strip .photo, .months .thumb.large .photo { aspect-ratio: 1; border-radius: 4px; }
-.empty { display: grid; place-items: center; aspect-ratio: 1; border: 1px dashed var(--steel); border-radius: 4px; font-size: 22px; }
+.empty { display: grid; place-items: center; aspect-ratio: 1; border: 1px dashed var(--line); border-radius: 4px; font-size: 22px; }
 .strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .chain { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 2px solid var(--steel); display: grid; gap: 24px; }
 .chain li { position: relative; display: grid; gap: 12px; }

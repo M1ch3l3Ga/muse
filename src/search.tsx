@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Message, SongRow, TrackRow } from './parts'
-import { searchTracks, type Track } from './tracks'
+import { Message, SongRow, TrackRow, trackTitle } from './parts'
+import { searchTracks, useTrack, type Track } from './tracks'
 
 const PAGE = 10
 const LAST_OFFSET = 90
@@ -61,7 +61,13 @@ export function Results({ query, to, pick }: { query: string; to?: (track: Track
   return (
     <>
       <Message>{message}</Message>
-      {found?.query === query && found.tracks.length === 0 && <p role="status">Nessun risultato per “{query}”.</p>}
+      <div role="status">
+        {busy && !found?.tracks.length && <p>Cerco…</p>}
+        {!busy && found?.query === query && found.tracks.length === 0 && <p>Nessun risultato per “{query}”.</p>}
+        {!busy && found && found.tracks.length > 0 && (
+          <span className="unseen">{found.tracks.length === 1 ? 'Una canzone trovata' : `${found.tracks.length} canzoni trovate`}</span>
+        )}
+      </div>
       {found?.tracks.map((track) => (
         <TrackRow
           key={track.id}
@@ -71,7 +77,7 @@ export function Results({ query, to, pick }: { query: string; to?: (track: Track
           note={<span className="small">{track.album}</span>}
         />
       ))}
-      {busy && <p role="status">Cerco…</p>}
+      {busy && found && found.tracks.length > 0 && <p>Cerco…</p>}
       {found?.more && !busy && (
         <button className="secondary" onClick={() => void search(Math.ceil(found.tracks.length / PAGE) * PAGE)}>
           Mostra altri risultati
@@ -131,6 +137,15 @@ function Picker({ close, pick, taken }: { close: () => void; pick: (id: string) 
   )
 }
 
+function RemoveSong({ id, act }: { id: string; act: () => void }) {
+  const title = trackTitle(useTrack(id))
+  return (
+    <button type="button" className="text" aria-label={`Togli ${title}`} onClick={act}>
+      Togli
+    </button>
+  )
+}
+
 /** Le canzoni scelte in un modulo. */
 export function ChosenSongs({ ids, set, most, open }: { ids: string[]; set: (ids: string[]) => void; most: number; open: () => void }) {
   return (
@@ -138,9 +153,7 @@ export function ChosenSongs({ ids, set, most, open }: { ids: string[]; set: (ids
       {ids.map((id) => (
         <div className="row" key={id}>
           <SongRow id={id} />
-          <button type="button" className="text" onClick={() => set(ids.filter((other) => other !== id))}>
-            Togli
-          </button>
+          <RemoveSong id={id} act={() => set(ids.filter((other) => other !== id))} />
         </div>
       ))}
       {ids.length < most && (
