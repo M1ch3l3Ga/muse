@@ -1,7 +1,8 @@
 import { supabase } from './client'
 
 const SIDE = 512
-export type Bucket = 'avatars' | 'groups'
+const LONG_SIDE = 1280
+export type Bucket = 'avatars' | 'groups' | 'photos'
 
 /** Ritaglia al centro e riduce. Ridisegnare la foto elimina anche i dati nascosti, come il luogo dello scatto. */
 async function shrink(file: File): Promise<Blob> {
@@ -13,13 +14,29 @@ async function shrink(file: File): Promise<Blob> {
     .getContext('2d')!
     .drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height)
   image.close()
+  return toJpeg(canvas)
+}
+
+/** Riduce senza ritagliare. */
+export async function shrinkPhoto(file: File): Promise<Blob> {
+  const image = await createImageBitmap(file)
+  const scale = Math.min(1, LONG_SIDE / Math.max(image.width, image.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(image.width * scale)
+  canvas.height = Math.round(image.height * scale)
+  canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height)
+  image.close()
+  return toJpeg(canvas)
+}
+
+function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Foto non leggibile'))), 'image/jpeg', 0.85),
   )
 }
 
 /** Carica la foto di un profilo o di un gruppo e toglie quella precedente. */
-export async function changePhoto(bucket: Bucket, id: string, previous: string | null, file: File): Promise<string | null> {
+export async function changePhoto(bucket: 'avatars' | 'groups', id: string, previous: string | null, file: File): Promise<string | null> {
   let photo: Blob
   try {
     photo = await shrink(file)

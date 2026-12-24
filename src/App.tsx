@@ -3,16 +3,23 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-route
 import { signOut, useAccount, type Profile as ProfileData } from './account/account'
 import { Forgot, Invite, Login, NewPassword } from './pages/Access'
 import { CircleProvider, useCircle } from './circle'
+import { CapsulePage, EditCapsule, NewCapsule } from './pages/Capsules'
+import { ChainPage, NewChain } from './pages/Chains'
 import { Discover } from './pages/Discover'
 import { Friends, Person } from './pages/Friends'
 import { EditGroup, Group, Groups, NewGroup } from './pages/Groups'
+import { HeartPage, Hearts } from './pages/Hearts'
 import { Home } from './pages/Home'
+import { Notifications } from './pages/Notifications'
+import { Collections, EditPlaylist, NewPlaylist, PlaylistPage, Transfer } from './pages/Playlists'
 import { PostPage } from './pages/Posts'
 import { EditProfile, Invites, Profile } from './pages/Profile'
 import { Inbox, RecommendationPage } from './pages/Recommendations'
 import { Advise, Share, Song } from './pages/Song'
+import { Diary, EditMonth, OwnMonth, SharedMonth, Soundtrack } from './pages/Soundtrack'
 import { Spotify } from './pages/Spotify'
 import { Avatar } from './parts'
+import { refreshPush } from './push/subscribe'
 import { Icon, Logo, type IconName } from './ui'
 
 export const SECTIONS: { path: string; icon: IconName; title: string }[] = [
@@ -22,17 +29,6 @@ export const SECTIONS: { path: string; icon: IconName; title: string }[] = [
   { path: '/diary', icon: 'diary', title: 'Diary' },
   { path: '/collections', icon: 'collections', title: 'Collections' },
 ]
-
-/** Le sezioni non ancora costruite lo dicono. */
-function Soon({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <>
-      <h1 tabIndex={-1}>{title}</h1>
-      <p className="say">{children}</p>
-      <p className="box small">Non ancora disponibile.</p>
-    </>
-  )
-}
 
 function NotFound() {
   return (
@@ -64,8 +60,8 @@ function Inside() {
       <Route path="/" element={<Home />} />
       <Route path="/discover" element={<Discover />} />
       <Route path="/inbox" element={<Inbox />} />
-      <Route path="/diary" element={<Soon title="Diary">Qui vivranno le Sound Capsules e The Soundtrack.</Soon>} />
-      <Route path="/collections" element={<Soon title="Collections">Qui troverai playlist e Song Chain.</Soon>} />
+      <Route path="/diary" element={<Diary />} />
+      <Route path="/collections" element={<Collections />} />
       <Route path="/amici" element={<Friends />} />
       <Route path="/persone/:id" element={<Person />} />
       <Route path="/gruppi" element={<Groups />} />
@@ -77,6 +73,22 @@ function Inside() {
       <Route path="/brano/:track/consiglia" element={<Advise />} />
       <Route path="/canzoni/:id" element={<PostPage />} />
       <Route path="/consigli/:id" element={<RecommendationPage />} />
+      <Route path="/cuori" element={<Hearts />} />
+      <Route path="/cuori/:id" element={<HeartPage />} />
+      <Route path="/playlist/nuova" element={<NewPlaylist />} />
+      <Route path="/playlist/:id" element={<PlaylistPage />} />
+      <Route path="/playlist/:id/modifica" element={<EditPlaylist />} />
+      <Route path="/playlist/:id/spotify" element={<Transfer />} />
+      <Route path="/soundtrack" element={<Soundtrack />} />
+      <Route path="/soundtrack/:year/:month" element={<OwnMonth />} />
+      <Route path="/soundtrack/:year/:month/modifica" element={<EditMonth />} />
+      <Route path="/mesi/:id" element={<SharedMonth />} />
+      <Route path="/capsule/nuova" element={<NewCapsule />} />
+      <Route path="/capsule/:id" element={<CapsulePage />} />
+      <Route path="/capsule/:id/modifica" element={<EditCapsule />} />
+      <Route path="/catene/nuova" element={<NewChain />} />
+      <Route path="/catene/:id" element={<ChainPage />} />
+      <Route path="/profile/notifiche" element={<Notifications />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/profile/modifica" element={<EditProfile />} />
       <Route path="/profile/inviti" element={<Invites />} />
@@ -124,9 +136,14 @@ function Frame({ profile, waiting = 0, children }: { profile?: ProfileData; wait
           <Logo />
         </Link>
         {profile && (
-          <Link className="round" to="/profile" aria-label="Il tuo profilo">
-            <Avatar person={profile} />
-          </Link>
+          <div className="person">
+            <Link className="round" to="/cuori" aria-label="💌">
+              <Icon name="heart" />
+            </Link>
+            <Link className="round" to="/profile" aria-label="Il tuo profilo">
+              <Avatar person={profile} />
+            </Link>
+          </div>
         )}
       </header>
       <main ref={main}>{children}</main>
@@ -151,9 +168,12 @@ function Frame({ profile, waiting = 0, children }: { profile?: ProfileData; wait
 }
 
 export function Member({ profile }: { profile: ProfileData }) {
-  const { toReview, unread } = useCircle()
+  const { toReview, unread, unreadHearts } = useCircle()
+  useEffect(() => {
+    refreshPush().catch((error) => console.error('Iscrizione alle notifiche non aggiornata', error))
+  }, [profile.id])
   return (
-    <Frame profile={profile} waiting={toReview.length + unread}>
+    <Frame profile={profile} waiting={toReview.length + unread + unreadHearts}>
       <Inside />
     </Frame>
   )

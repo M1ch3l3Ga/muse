@@ -4,6 +4,7 @@ import { errorText, supabase } from '../account/client'
 import { Area, Form } from '../account/form'
 import { useAction, useCircle, type Notice, type Recommendation, type Review } from '../circle'
 import { ago, Avatar, Back, Chips, Confirm, Cover, Message, SongRow, StarPicker, Stars, trackTitle } from '../parts'
+import { HeartList } from './Hearts'
 import { SaveToSpotify } from './Spotify'
 import { useTrack } from '../tracks'
 
@@ -209,13 +210,18 @@ const NOTICES: Record<Notice['kind'], { text: string; to: (notice: Notice) => st
   group_joined: { text: 'ora fa parte del gruppo', to: (n) => `/gruppi/${n.group_id}` },
   comment: { text: 'ha commentato la tua canzone', to: (n) => `/canzoni/${n.content_id}` },
   review: { text: 'ha recensito il tuo consiglio', to: (n) => `/consigli/${n.content_id}` },
+  heart: { text: '❤️', to: (n) => `/cuori/${n.content_id}` },
+  playlist_track: { text: 'ha aggiunto un brano a', to: (n) => `/playlist/${n.content_id}` },
+  chain_link: { text: 'ha aggiunto un anello a', to: (n) => `/catene/${n.content_id}` },
+  capsule: { text: 'ti ha mandato una capsula:', to: (n) => `/capsule/${n.content_id}` },
+  capsule_opened: { text: 'ha una capsula che si è aperta:', to: (n) => `/capsule/${n.content_id}` },
 }
 
-type Tab = 'consigli' | 'novita'
+type Tab = 'consigli' | 'cuori' | 'novita'
 
 export function Inbox() {
-  const { me, recommendations, toReview, unread } = useCircle()
-  const [tab, setTab] = useState<Tab>(() => (unread > 0 && toReview.length === 0 ? 'novita' : 'consigli'))
+  const { me, recommendations, toReview, unread, unreadHearts } = useCircle()
+  const [tab, setTab] = useState<Tab>(() => (toReview.length ? 'consigli' : unreadHearts ? 'cuori' : unread ? 'novita' : 'consigli'))
   return (
     <>
       <h1 tabIndex={-1}>Inbox</h1>
@@ -223,14 +229,22 @@ export function Inbox() {
         label="Che cosa vedere"
         options={[
           ['consigli', toReview.length ? `Consigli (${toReview.length})` : 'Consigli'],
+          ['cuori', unreadHearts ? `💌 (${unreadHearts})` : '💌'],
           ['novita', unread ? `Novità (${unread})` : 'Novità'],
         ]}
         chosen={(v) => v === tab}
         toggle={setTab}
       />
-      {tab === 'novita' ? (
-        <News />
-      ) : (
+      {tab === 'novita' && <News />}
+      {tab === 'cuori' && (
+        <>
+          <HeartList mine={false} />
+          <Link className="button" to="/cuori">
+            Apri 💌
+          </Link>
+        </>
+      )}
+      {tab === 'consigli' && (
         <>
           <h2>Consigliate a te</h2>
           <List items={recommendations.filter((r) => r.owner !== me)} />
@@ -274,7 +288,7 @@ function List({ items }: { items: Recommendation[] }) {
 }
 
 function News() {
-  const { notices, name, person, groups, unread, reload } = useCircle()
+  const { me, notices, name, person, groups, unread, reload } = useCircle()
   // Ciò che era nuovo all'apertura resta evidenziato anche dopo essere stato segnato come letto.
   const [fresh] = useState(() => new Set(notices.filter((n) => !n.read_at).map((n) => n.id)))
   useEffect(() => {
@@ -284,6 +298,7 @@ function News() {
       .update({ read_at: new Date().toISOString() })
       .is('read_at', null)
       .neq('kind', 'recommendation')
+      .neq('kind', 'heart')
       .then(({ error }) => {
         if (!error) void reload()
       })
@@ -291,14 +306,16 @@ function News() {
   }, [])
   if (notices.length === 0) return <p className="small">Ancora nessuna novità.</p>
   return notices.map((notice) => {
-    const group = groups.find((g) => g.id === notice.group_id)
+    const about =
+      groups.find((g) => g.id === notice.group_id)?.name ??
+      (notice.contents?.playlists ?? notice.contents?.song_chains ?? notice.contents?.capsules)?.title
     return (
       <Link className="person" key={notice.id} to={NOTICES[notice.kind].to(notice)}>
         <Avatar person={person(notice.actor)} />
         <span>
           <span>
-            <b>{name(notice.actor)}</b> {NOTICES[notice.kind].text}
-            {group && ` ${group.name}`}
+            <b>{name(notice.actor)}</b> {notice.actor === me ? NOTICES[notice.kind].text.replace(/^ha /, 'hai ') : NOTICES[notice.kind].text}
+            {about && ` ${about}`}
           </span>
           <span className="small">
             {fresh.has(notice.id) && 'Nuovo, '}

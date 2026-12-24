@@ -34,11 +34,22 @@ const MESSAGES: Record<string, string> = {
   '23505': 'Questo username è già in uso.',
 }
 
+const REASONS: Record<string, string> = {
+  playlist_full: 'La playlist ha già 100 canzoni, il massimo.',
+  date_passed: 'Scegli un giorno a partire da domani.',
+  chain_moved: 'Nel frattempo è arrivato un altro anello. Guardalo, poi riprova.',
+  not_your_turn: 'L’ultimo anello è tuo: ora tocca a qualcun altro.',
+  photo_failed: 'Una foto non è stata caricata. Riprova.',
+}
+
 /** Trasforma un errore di Supabase in una frase comprensibile. */
 export function errorText(error: { code?: string; message?: string }): string {
   if (error.message?.includes('members_limit')) {
     return `Tra persone e inviti aperti siete già in ${MAX_MEMBERS}. Annulla un invito per crearne un altro.`
   }
+  const known = Object.entries(REASONS).find(([reason]) => error.message?.includes(reason))
+  if (known) return known[1]
+  if (error.code === '23505' && error.message?.includes('track_id')) return 'Questa canzone c’è già.'
   if (error.message?.includes('request_gone')) return 'Questa richiesta non c’è più.'
   return MESSAGES[error.code ?? ''] ?? 'Qualcosa non ha funzionato. Controlla la connessione e riprova.'
 }

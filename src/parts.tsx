@@ -9,7 +9,7 @@ const SIGNED_S = 3600
 const signed = new Map<string, { url: string; until: number }>()
 
 /** Indirizzo temporaneo di una foto privata, riusato finché vale. */
-function usePhoto(bucket: Bucket, path: string | null): string | null {
+export function usePhoto(bucket: Bucket, path: string | null): string | null {
   const key = `${bucket}/${path}`
   const [, refresh] = useState(0)
   useEffect(() => {
@@ -130,7 +130,17 @@ export function trackTitle(track: Track | null | undefined): string {
   return track ? track.title : track === null ? 'Brano non disponibile' : 'Un momento…'
 }
 
-export function TrackRow({ track, to, note }: { track: Track | null | undefined; to?: string; note?: ReactNode }) {
+export function TrackRow({
+  track,
+  to,
+  pick,
+  note,
+}: {
+  track: Track | null | undefined
+  to?: string
+  pick?: () => void
+  note?: ReactNode
+}) {
   const body = (
     <>
       <Cover track={track} />
@@ -141,6 +151,13 @@ export function TrackRow({ track, to, note }: { track: Track | null | undefined;
       </span>
     </>
   )
+  if (pick) {
+    return (
+      <button type="button" className="track plain" onClick={pick}>
+        {body}
+      </button>
+    )
+  }
   return to ? (
     <Link className="track" to={to}>
       {body}
@@ -152,6 +169,22 @@ export function TrackRow({ track, to, note }: { track: Track | null | undefined;
 
 export function SongRow({ id, to, note }: { id: string; to?: string; note?: ReactNode }) {
   return <TrackRow track={useTrack(id)} to={to} note={note} />
+}
+
+export function SongCover({ id, large }: { id: string; large?: boolean }) {
+  return <Cover track={useTrack(id)} large={large} />
+}
+
+export function Switch({ label, note, on, disabled, flip }: { label: string; note?: string; on: boolean; disabled?: boolean; flip: () => void }) {
+  return (
+    <button type="button" className="switch" role="switch" aria-checked={on} disabled={disabled} onClick={flip}>
+      <span>
+        <b>{label}</b>
+        {note && <span className="small">{note}</span>}
+      </span>
+      <i />
+    </button>
+  )
 }
 
 function Star({ on }: { on: boolean }) {

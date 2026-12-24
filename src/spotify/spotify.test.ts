@@ -145,7 +145,7 @@ test('player: avvia il brano sul dispositivo dell’app, poi alterna pausa e rip
   expect(view.status).toBe('ready')
 
   fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
-  const started = player.toggle('id1')
+  const started = player.toggle(['id1'])
   // L'audio va sbloccato subito, dentro il tocco.
   expect(calls).toEqual(['activate'])
   await started
@@ -153,11 +153,20 @@ test('player: avvia il brano sul dispositivo dell’app, poi alterna pausa e rip
   expect(url).toBe('https://api.spotify.com/v1/me/player/play?device_id=d%201')
   expect(options).toMatchObject({ method: 'PUT', body: '{"uris":["spotify:track:id1"]}' })
 
-  events.player_state_changed({ paused: false, position: 5, duration: 100 })
+  const current = (id: string | null) => ({
+    paused: false, position: 5, duration: 100, track_window: { current_track: { id, name: 'N', artists: [{ name: 'A' }] } },
+  })
+  events.player_state_changed(current('altra-versione'))
   expect(view).toMatchObject({ trackId: 'id1', paused: false, position: 5 })
-  await player.toggle('id1')
+  await player.toggle(['id1'])
   expect(calls).toContain('toggle')
   expect(fetchMock).toHaveBeenCalledTimes(1)
+
+  // In sequenza conta il brano che suona davvero.
+  await player.toggle(['id1', 'id2'])
+  expect(fetchMock.mock.calls[1][1].body).toBe('{"uris":["spotify:track:id1","spotify:track:id2"]}')
+  events.player_state_changed(current('id2'))
+  expect(view).toMatchObject({ trackId: 'id2', title: 'N', artist: 'A' })
 
   events.player_state_changed(null)
   expect(view.trackId).toBeNull()
@@ -165,4 +174,17 @@ test('player: avvia il brano sul dispositivo dell’app, poi alterna pausa e rip
   expect(view.status).toBe('failed')
   player.close()
   expect(calls).toContain('disconnect')
+})
+
+test('trasferimento: la playlist nasce visibile solo a chi lo ha scelto, poi riceve i brani in ordine', async () => {
+  connect()
+  const { createCopy, fillCopy } = await import('./playlist')
+  fetchMock.mockImplementation(async () => Response.json({ id: 'p1' }, { status: 201 }))
+  expect(await createCopy('Binari', false)).toBe('p1')
+  await fillCopy('p1', ['b', 'a'])
+  const sent = fetchMock.mock.calls.map(([url, options]) => [options.method, url, JSON.parse(options.body)])
+  expect(sent[0]).toMatchObject(['POST', 'https://api.spotify.com/v1/me/playlists', { name: 'Binari', public: false }])
+  expect(sent[1]).toEqual(['PUT', 'https://api.spotify.com/v1/playlists/p1/items', { uris: ['spotify:track:b', 'spotify:track:a'] }])
+  fetchMock.mockImplementation(async () => new Response(null, { status: 404 }))
+  await expect(fillCopy('p1', ['a'])).rejects.toThrow('Su Spotify non c’è più')
 })

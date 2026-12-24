@@ -32,11 +32,24 @@ export interface Recommendation {
 export interface Notice {
   id: string
   actor: string
-  kind: 'friend_request' | 'friend_accepted' | 'group_invite' | 'group_joined' | 'comment' | 'review'
+  kind:
+    | 'friend_request'
+    | 'friend_accepted'
+    | 'group_invite'
+    | 'group_joined'
+    | 'comment'
+    | 'review'
+    | 'heart'
+    | 'playlist_track'
+    | 'chain_link'
+    | 'capsule'
+    | 'capsule_opened'
   content_id: string | null
   group_id: string | null
   created_at: string
   read_at: string | null
+  /** Il titolo di playlist, catena o capsula. */
+  contents: Partial<Record<'playlists' | 'song_chains' | 'capsules', { title: string } | null>> | null
 }
 export interface CircleData {
   people: Profile[]
@@ -49,7 +62,8 @@ export interface CircleData {
 export const GROUP_FIELDS = 'id, name, description, photo_path, group_members(user_id, role), group_invites(user_id, invited_by)'
 export const RECOMMENDATION_FIELDS =
   'id, owner, created_at, recommendations(track_id, message, tags, reviews(author, stars, body)), content_recipients(user_id)'
-export const NOTICE_FIELDS = 'id, actor, kind, content_id, group_id, created_at, read_at'
+export const NOTICE_FIELDS = 
+  'id, actor, kind, content_id, group_id, created_at, read_at, contents(playlists(title), song_chains(title), capsules(title))'
 
 async function fetchCircle(): Promise<CircleData> {
   const db = supabase()
@@ -70,7 +84,7 @@ async function fetchCircle(): Promise<CircleData> {
       .select(NOTICE_FIELDS)
       .neq('kind', 'recommendation')
       .order('created_at', { ascending: false })
-      .limit(30)
+      .limit(60)
       .returns<Notice[]>(),
   ])
   const error = people.error ?? friendships.error ?? groups.error ?? recommendations.error ?? notices.error
@@ -89,8 +103,12 @@ export function describe(me: string, data: CircleData) {
   const person = (id: string) => data.people.find((p) => p.id === id)
   const others = data.friendships.map((f) => ({ ...f, other: f.a === me ? f.b : f.a }))
   const pick = (list: typeof others) => list.map((f) => person(f.other)).filter((p) => p !== undefined)
+  const isHeart = (n: Notice) => n.kind === 'heart'
   return {
     ...data,
+    // I cuori hanno il loro spazio.
+    notices: data.notices.filter((n) => !isHeart(n)),
+    unreadHearts: data.notices.filter((n) => isHeart(n) && !n.read_at).length,
     me,
     person,
     name: (id: string) => (id === me ? 'Tu' : (person(id)?.name ?? 'Una persona')),
@@ -100,7 +118,7 @@ export function describe(me: string, data: CircleData) {
     groups: data.groups.filter((g) => g.group_members.some((m) => m.user_id === me)),
     invitedTo: data.groups.filter((g) => g.group_invites.some((i) => i.user_id === me)),
     toReview: data.recommendations.filter((r) => r.owner !== me && !r.recommendations.reviews.some((v) => v.author === me)),
-    unread: data.notices.filter((n) => !n.read_at).length,
+    unread: data.notices.filter((n) => !isHeart(n) && !n.read_at).length,
   }
 }
 

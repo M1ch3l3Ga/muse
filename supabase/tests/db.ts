@@ -26,6 +26,8 @@ let db: PGlite
 export const rows = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
   (await db.query<T>(sql, params)).rows
 
+export const run = (sql: string) => db.exec(sql)
+
 /** Esegue come farebbe l'app: con il ruolo e l'identità di una persona, o senza accesso. */
 export async function as<T = Record<string, unknown>>(uid: string | null, sql: string, params: unknown[] = []) {
   return db.transaction(async (tx) => {

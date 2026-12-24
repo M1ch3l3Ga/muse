@@ -1,6 +1,6 @@
 # MUSE: contesto del progetto
 
-Stato: **M1, M2, M3 e M4 scritte e pubblicate** (24/12/2026). Le prove con persone vere sui telefoni si fanno tutte insieme, su richiesta del proprietario. Prossima tappa: M5.
+Stato: **da M1 a M9 scritte e pubblicate** (24/12/2026). Le prove con persone vere sui telefoni si fanno tutte insieme, su richiesta del proprietario. Prossima tappa: M10.
 Ultimo aggiornamento: 24 dicembre 2026.
 
 ## 1. Struttura dei file
@@ -11,13 +11,17 @@ Ultimo aggiornamento: 24 dicembre 2026.
 | `src/circle.tsx` | Persone, amicizie, gruppi, consigli e novità: un solo caricamento, riletto dopo ogni azione e quando si torna nell'app |
 | `src/tracks.ts` | Ricerca e dati dei brani, solo in memoria |
 | `src/parts.tsx` | Componenti comuni |
+| `src/contents.ts`, `src/audience.tsx`, `src/search.tsx`, `src/photos.tsx` | Lettura dei contenuti, scelta di chi vede, ricerca dentro i moduli, foto |
+| `src/listen.tsx` | Ascolto: player per un brano o per una playlist, anteprima |
 | `src/pages/` | Una pagina o un gruppo di pagine per file |
 | `src/account/` | Accesso, moduli, foto |
 | `supabase/migrations/` | Tabelle e regole, da eseguire in ordine |
 | `supabase/functions/spotify/` | Funzione server: ricerca e cache dei brani |
-| `supabase/tests/` | Prove delle regole e della funzione |
+| `supabase/functions/push/` | Funzione server: cifra e invia le notifiche ai telefoni |
+| `supabase/attiva-notifiche.sql` | Da eseguire una volta: sveglia `push` a ogni novità e controlla ogni mattina le capsule |
+| `supabase/tests/` | Prove delle regole e delle funzioni |
 | `src/ui.tsx`, `src/style.css` | Icone, logo, colori, sfumature, componenti |
-| `src/spotify/` | Collegamento (PKCE), brano in ascolto (per M5), player, Brani che ti piacciono |
+| `src/spotify/` | Collegamento (PKCE), brano in ascolto, player, Brani che ti piacciono, trasferimento delle playlist |
 | `src/push/`, `public/sw.js` | Notifiche; il service worker non tiene cache |
 | `scripts/` | Chiavi VAPID, notifica di prova, prova della ricerca |
 | `.github/workflows/pubblica.yml` | Test, build e pubblicazione su GitHub Pages |
@@ -91,7 +95,7 @@ Sfondi: sfumatura orizzontale molto lieve, nera ai lati e blu al centro, su tutt
 
 Approvata il 24/12/2026, seconda versione sul riferimento fornito: diario aperto con segnalibro e cuffie, con profondità e luci soffuse, solo colori della palette, senza nota musicale. Originale vettoriale in `mockup/icona/muse.svg`, PNG da 1024, 512, 192 e 180 nella stessa cartella e in `public/`.
 
-## 4. Schema iniziale del database
+## 4. Database
 
 | Area | Tabelle |
 |---|---|
@@ -101,11 +105,12 @@ Approvata il 24/12/2026, seconda versione sul riferimento fornito: diario aperto
 | Musica | `track_cache` (ID Spotify, titolo, artista, album, copertina, **scadenza**) |
 | Condivisioni | `song_shares` (ID brano, messaggio), `recommendations` (ID brano, messaggio, da 1 a 3 tag da un elenco fisso) |
 | Interazioni | `comments`, `reviews` (voto da 1 a 5 obbligatorio, testo facoltativo, una per persona), `notifications` |
-| Playlist | `playlists`, `playlist_tracks` (posizione, autore), `playlist_members` |
-| Diario | `capsules` (data di apertura), `capsule_contents` (lettera e descrizione), `capsule_tracks`, `capsule_photos`, `soundtrack_months` (unico per utente, anno e mese), `soundtrack_tracks` (posizione 1-3) |
+| Playlist | `playlists`, `playlist_tracks` (posizione, autore), `playlist_copies` (copia su Spotify di ogni persona) |
+| Diario | `capsules` (data di apertura), `capsule_contents` (lettera e descrizione), `capsule_tracks`, `soundtrack_months` (unico per utente, anno e mese), `month_tracks` (posizione 1-3) |
+| Foto | `photos` (file e contenuto a cui appartiene), archivio privato `photos` |
 | Catene | `song_chains`, `chain_links` (posizione, autore, brano, motivazione) |
-| 💌 | `hearts` (mittente, ID brano, cuore a cui risponde), `heart_recipients` |
-| Notifiche | `push_subscriptions`, `notification_settings` |
+| 💌 | `hearts` (mittente, ID brano, cuore a cui risponde); destinatari in `content_recipients` |
+| Notifiche | `push_subscriptions`, `muted_topics` (argomenti spenti) |
 
 Regole garantite dal database: massimo 3 brani al mese in The Soundtrack; motivazione obbligatoria dal secondo brano di una catena; niente 💌 senza brano; contenuto e foto della capsula illeggibili prima della data, controllata con l'ora del server.
 
@@ -204,7 +209,7 @@ Nessun segreto va scritto in chat. Le istruzioni passo passo arrivano con M0.
 
 | Prova | Esito |
 |---|---|
-| Test automatici | 44 su 44 superati (24/12/2026) |
+| Test automatici | 69 su 69 superati (24/12/2026) |
 | Build e controllo dei tipi | Riusciti |
 | Browser del PC: navigazione, caratteri, service worker, misura telefono e desktop | Riusciti, nessun blocco della Content Security Policy |
 | Player nell'app con accesso finto | Si carica e rifiuta l'accesso, come previsto |
@@ -218,6 +223,12 @@ Nessun segreto va scritto in chat. Le istruzioni passo passo arrivano con M0.
 | M2-M4: funzione `spotify` con risposte finte | 5 prove superate |
 | M2-M4: percorso di tre persone nell'app, con le regole vere su un database di prova | 49 controlli superati |
 | M2-M4: richieste dell'app e rifiuto degli estranei sul server vero | Riusciti |
+| M5-M9: regole del database (capsula chiusa, foto, turni, ruoli, limiti, notifiche) | Superate |
+| M5: funzione `push` con risposte finte: cifratura riaperta con la libreria dei browser, firma verificata | 5 prove superate |
+| M5-M9: percorso nell'app con regole vere su un database di prova; Spotify e player simulati | 58 controlli superati, M1-M4 ripetute: 47 superati |
+| M5-M9: database, funzione `push`, avvisi e controllo giornaliero sul server vero | Attivi; estranei rifiutati |
+| M5: notifica vera | **Manca `VAPID_PRIVATE_KEY` nella funzione** |
+| M6: trasferimento su Spotify e ascolto in sequenza | **Da provare con un account vero** |
 | M3: ricerca online | **Manca il segreto Spotify nella funzione** |
 | M4: salvataggio nei Brani che ti piacciono | **Da provare con un account vero** |
 | M1: due persone da due telefoni | **Da provare** |
@@ -235,9 +246,13 @@ Prove su iPhone (iOS 26.4.1), 24/12/2026:
 - **Tempi sbagliati nel player di iOS** (es. -43:26:19 per un brano di 2:37): il player di Spotify passa a iOS i millesimi come se fossero secondi (`setPositionState`, nel suo riquadro `sdk.scdn.co`). Non si può correggere dal nostro codice. In M3 provare `enableMediaSession: false`, valutando che cosa si perde (titolo, copertina, comandi).
 - Da provare: musica a schermo bloccato e con un'altra app aperta, collegamento dopo un'ora, podcast.
 
-M5. Prima delle prove sui telefoni: inserire `SPOTIFY_CLIENT_SECRET` nella funzione e scegliere il servizio email.
+M10. Prima delle prove sui telefoni: inserire nei segreti di Supabase `SPOTIFY_CLIENT_SECRET` e `VAPID_PRIVATE_KEY`, e scegliere il servizio email. L'elenco delle prove è nel README.
 
 Note di costruzione:
 - Spotify ha tolto la lettura di più brani con una sola richiesta (febbraio 2026): la funzione li legge uno alla volta e li tiene in cache per un giorno. I dati scaduti vengono eliminati.
 - Il permesso per i Brani che ti piacciono si chiede solo al primo salvataggio.
+- Una capsula chiusa non è leggibile da nessuno, foto e canzoni comprese: l'app capisce che è chiusa perché il server non le consegna. Si apre alla mezzanotte italiana; l'avviso parte alle 7:00 UTC.
+- Le notifiche non lette entro un'ora dalla nascita non partono più: restano in Inbox. Richieste di amicizia solo in Inbox.
+- La copia su Spotify non può essere eliminata da MUSE: "Scollega" la fa solo dimenticare.
+- Eliminando un gruppo spariscono i suoi contenuti; i file delle foto altrui restano nell'archivio, illeggibili agli altri. Da pulire in M10.
 - Da aggiungere in M10: logo ufficiale di Spotify accanto ai contenuti; oggi c'è l'attribuzione a parole e "Apri su Spotify".

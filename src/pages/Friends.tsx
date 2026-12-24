@@ -94,8 +94,8 @@ export function Person() {
           {sent ? 'Ritira la richiesta' : 'Aggiungi agli amici'}
         </button>
       )}
-      <h2>Canzoni condivise</h2>
-      <Posts owner={id} empty="Nessuna canzone visibile." />
+      <h2>Condivisioni</h2>
+      <Posts owner={id} empty="Niente che tu possa vedere." />
       {isFriend && (
         <Confirm
           label="Rimuovi dagli amici"

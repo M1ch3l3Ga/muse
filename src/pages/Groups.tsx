@@ -228,8 +228,8 @@ export function Group() {
           ))}
         </>
       )}
-      <h2>Canzoni del gruppo</h2>
-      <Posts group={gid} empty="Ancora nessuna canzone." />
+      <h2>Condivise nel gruppo</h2>
+      <Posts group={gid} empty="Ancora nulla." />
       {manages && (
         <Link className="button secondary" to={`/gruppi/${gid}/modifica`}>
           Modifica gruppo
@@ -238,7 +238,7 @@ export function Group() {
       {role === 'creator' ? (
         <Confirm
           label="Elimina il gruppo"
-          sure="Elimina gruppo e canzoni condivise qui"
+          sure="Elimina gruppo e tutto ciò che contiene"
           disabled={busy}
           act={() => void run(() => supabase().from('groups').delete().eq('id', gid), () => navigate('/gruppi', { replace: true }))}
         />

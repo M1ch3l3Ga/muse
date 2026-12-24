@@ -7,7 +7,8 @@ const csp = (supabase: string) => [
   'frame-src https://sdk.scdn.co https://open.spotify.com',
   "style-src 'self'",
   "font-src 'self'",
-  `img-src 'self' https://*.scdn.co https://*.spotifycdn.com ${supabase}`,
+  // "blob:" serve all'anteprima delle foto appena scelte.
+  `img-src 'self' blob: https://*.scdn.co https://*.spotifycdn.com ${supabase}`,
   `connect-src 'self' https://accounts.spotify.com https://api.spotify.com ${supabase}`,
   "manifest-src 'self'",
   "worker-src 'self'",

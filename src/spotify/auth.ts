@@ -12,6 +12,8 @@ const SCOPE = [
 ].join(' ')
 /** Chiesti solo quando si salva il primo brano. */
 export const LIBRARY_SCOPES = ['user-library-read', 'user-library-modify']
+/** Chiesti solo quando si trasferisce la prima playlist. */
+export const playlistScopes = (isPublic: boolean) => [isPublic ? 'playlist-modify-public' : 'playlist-modify-private']
 const PENDING_KEY = 'muse.spotify.login'
 const TOKENS_KEY = 'muse.spotify.tokens'
 const EXPIRY_MARGIN_MS = 60_000
@@ -73,9 +75,10 @@ export function authorizedAt(): Date | null {
   return tokens ? new Date(tokens.authorizedAt) : null
 }
 
-export function canUseLibrary(): boolean {
-  const granted = read<Tokens>(TOKENS_KEY)?.scope?.split(' ') ?? []
-  return LIBRARY_SCOPES.every((scope) => granted.includes(scope))
+const granted = () => read<Tokens>(TOKENS_KEY)?.scope?.split(' ') ?? []
+export function hasScopes(scopes: string[]): boolean {
+  const have = granted()
+  return scopes.every((scope) => have.includes(scope))
 }
 
 export function disconnect(): void {
@@ -91,7 +94,8 @@ export async function startLogin(back?: string, extra: string[] = []): Promise<v
     response_type: 'code',
     redirect_uri: redirectUri(),
     state,
-    scope: [SCOPE, ...extra].join(' '),
+    // Un nuovo permesso non deve far perdere quelli già dati.
+    scope: [...new Set([...SCOPE.split(' '), ...granted(), ...extra])].join(' '),
     code_challenge_method: 'S256',
     code_challenge: await challengeFor(verifier),
   })

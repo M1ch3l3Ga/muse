@@ -2,7 +2,7 @@
 
 Social musicale privato, accessibile solo su invito. Web app installabile su iPhone e Android.
 
-Stato: **M4**. Si entra su invito, ci si aggiunge agli amici, si creano gruppi, si cercano, condividono e consigliano canzoni. Diary, Collections, 💌 e notifiche sul telefono arrivano dopo. Piano, decisioni ed esiti sono in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+Stato: **M9**. Si entra su invito, ci si aggiunge agli amici, si creano gruppi, si cercano, condividono e consigliano canzoni. Ci sono 💌, notifiche sul telefono, playlist, The Soundtrack, Sound Capsules e Song Chain. Resta M10: revisione e prove complete. Piano, decisioni ed esiti sono in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
 ## Configurazione
 
@@ -41,13 +41,14 @@ Ogni push su `main` esegue test, build e pubblicazione.
 4. **Authentication > URL Configuration:** Site URL `https://m1ch3l3ga.github.io/muse/`.
 5. **Settings > API Keys:** copia indirizzo e chiave `publishable` in `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`, in `.env.local` e tra le variabili di GitHub. La chiave `secret` non serve e non va copiata.
 6. **Edge Functions:** crea la funzione `spotify` con il contenuto di `supabase/functions/spotify/index.ts` e lascia acceso "Verify JWT". In **Secrets** inserisci `SPOTIFY_CLIENT_ID` e `SPOTIFY_CLIENT_SECRET`: il secondo si copia dalla dashboard di Spotify e non va scritto altrove.
-7. **SQL Editor:** esegui `supabase/primo-invito.sql` e apri `.../muse/#/invito/<codice>` per creare l'account di chi amministra.
+7. **Notifiche:** crea la funzione `push` con il contenuto di `supabase/functions/push/index.ts` e lascia acceso "Verify JWT". In **Secrets** inserisci `VAPID_PUBLIC_KEY` (uguale a `VITE_VAPID_PUBLIC_KEY`), `VAPID_SUBJECT` (l'indirizzo dell'app) e `VAPID_PRIVATE_KEY`, copiata da `.env.local`. Poi esegui nel SQL Editor `supabase/attiva-notifiche.sql`, sostituendo INDIRIZZO e CHIAVE con i due valori pubblici del punto 5.
+8. **SQL Editor:** esegui `supabase/primo-invito.sql` e apri `.../muse/#/invito/<codice>` per creare l'account di chi amministra.
 
 **Recupero password:** serve un servizio email (SMTP) in Authentication > Emails. Il modello "Reset password" deve puntare a `{{ .SiteURL }}#/nuova-password/{{ .TokenHash }}`. Finché manca, il recupero non funziona.
 
 ### Chiavi per le notifiche
 
-Si generano una volta sola con `npm run push:chiavi`. `VAPID_PRIVATE_KEY` resta solo in `.env.local`.
+Si generano una volta sola con `npm run push:chiavi`. `VAPID_PRIVATE_KEY` sta solo in `.env.local` e nei segreti di Supabase.
 
 ## Prove su iPhone
 
@@ -60,6 +61,10 @@ Serve iOS 16.4 o successivo, con MUSE aperta dalla schermata Home. Annota esiti 
 5. **Spotify:** collega l'account dal profilo, ascolta un brano intero, blocca lo schermo, apri un'altra app. Salva un consiglio nei Brani che ti piacciono.
 6. **Senza Premium o senza collegamento:** prova l'anteprima.
 7. **Privacy:** togli un'amicizia ed esci da un gruppo; le canzoni relative devono sparire.
+8. **Notifiche:** attivale da Profilo > Notifiche su entrambi i telefoni. Manda un 💌 con la canzone in ascolto: l'altro telefono, bloccato e con MUSE chiusa, deve mostrare solo ❤️, titolo e artista. Toccandola si apre quel 💌.
+9. **Playlist:** creane una collaborativa, aggiungi brani dai due telefoni, ascoltala tutta, trasferiscila su Spotify con il link e aprila da un telefono senza Spotify collegato.
+10. **Diary:** completa il mese con una foto; crea una capsula che si apre domani e controlla che oggi non si legga e che domani arrivi l'avviso.
+11. **Song Chain:** iniziane una e aggiungete un anello a testa.
 
 ## Sviluppo
 

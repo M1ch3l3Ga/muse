@@ -3,16 +3,16 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { Back, Message } from '../parts'
 import {
   authorizedAt,
-  canUseLibrary,
   clientId,
   completeLogin,
   disconnect,
+  hasScopes,
   isLoginReturn,
   LIBRARY_SCOPES,
-  ReconnectError,
   startLogin,
   type LoginResult,
 } from '../spotify/auth'
+import { spotifyMessage } from '../spotify/api'
 import { isSaved, setSaved } from '../spotify/library'
 
 function loginMessage(login: LoginResult): string | null {
@@ -68,7 +68,7 @@ export function Spotify() {
         </>
       ) : (
         <>
-          <p>Serve per ascoltare i brani interi, con Premium, e per salvarli nei Brani che ti piacciono.</p>
+          <p>Serve per ascoltare i brani interi, con Premium, salvarli nei Brani che ti piacciono, trasferire le playlist e mandare con 💌 ciò che stai ascoltando.</p>
           <p className="small">Senza collegamento puoi comunque cercare, condividere e sentire le anteprime.</p>
           <button onClick={() => void startLogin()}>Collega Spotify</button>
         </>
@@ -81,7 +81,7 @@ export function Spotify() {
 /** Aggiunge o toglie il brano dai "Brani che ti piacciono" di chi usa MUSE. */
 export function SaveToSpotify({ id, explain }: { id: string; explain?: boolean }) {
   const connected = authorizedAt() !== null
-  const allowed = connected && canUseLibrary()
+  const allowed = connected && hasScopes(LIBRARY_SCOPES)
   const { pathname } = useLocation()
   const [saved, setState] = useState<boolean>()
   const [busy, setBusy] = useState(false)
@@ -93,7 +93,7 @@ export function SaveToSpotify({ id, explain }: { id: string; explain?: boolean }
     try {
       setState(await action())
     } catch (error) {
-      setMessage(error instanceof ReconnectError ? 'Collega di nuovo Spotify dal profilo.' : (error as Error).message)
+      setMessage(spotifyMessage(error))
     }
     setBusy(false)
   }

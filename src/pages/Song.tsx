@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { errorText, supabase } from '../account/client'
 import { Area, Form } from '../account/form'
+import { flip, FriendChips, useAudience } from '../audience'
 import { useCircle } from '../circle'
+import { Listen } from '../listen'
 import { Back, Chips, Cover, SongRow, trackTitle } from '../parts'
-import { authorizedAt } from '../spotify/auth'
-import { trackUrl } from '../spotify/player'
-import { createWebPlayer, initialView, type WebPlayer } from '../spotify/webplayer'
 import { TRACK_ID, useTrack } from '../tracks'
 import { MOODS } from './Recommendations'
 
@@ -59,160 +58,39 @@ function SongDetails({ id }: { id: string }) {
   )
 }
 
-/** Con Spotify collegato si prova il brano intero; altrimenti resta l'anteprima di Spotify. */
-export function Listen({ id }: { id: string }) {
-  const [full, setFull] = useState(() => authorizedAt() !== null)
-  return (
-    <div className="box">
-      {full ? <Player trackId={id} giveUp={() => setFull(false)} /> : <Preview id={id} />}
-      <a className="button secondary" href={trackUrl(id)} target="_blank" rel="noopener">
-        Apri su Spotify
-      </a>
-    </div>
-  )
-}
-
-/** Si carica solo su richiesta: il riquadro contatta Spotify appena compare. */
-function Preview({ id }: { id: string }) {
-  const [open, setOpen] = useState(false)
-  if (open) {
-    return (
-      <iframe
-        title="Player Spotify"
-        src={`https://open.spotify.com/embed/track/${encodeURIComponent(id)}`}
-        height="152"
-        allow="autoplay; clipboard-write; encrypted-media; fullscreen"
-      />
-    )
-  }
-  return (
-    <>
-      <button className="secondary" onClick={() => setOpen(true)}>
-        Ascolta l’anteprima
-      </button>
-      <p className="small">Per il brano intero servono Spotify Premium e il collegamento dal profilo.</p>
-    </>
-  )
-}
-
-function clock(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
-function Player({ trackId, giveUp }: { trackId: string; giveUp: () => void }) {
-  const [view, setView] = useState(initialView)
-  const [time, setTime] = useState(Date.now)
-  const player = useRef<WebPlayer | null>(null)
-
-  useEffect(() => {
-    const created = createWebPlayer(setView)
-    player.current = created
-    return () => created.close()
-  }, [])
-
-  const active = view.trackId === trackId
-  const playing = active && !view.paused
-  useEffect(() => {
-    if (!playing) return
-    const timer = setInterval(() => setTime(Date.now()), 500)
-    return () => clearInterval(timer)
-  }, [playing])
-
-  const elapsed = playing ? Math.max(0, time - view.at) : 0
-  const position = active ? Math.min(view.position + elapsed, view.duration) : 0
-  return (
-    <>
-      {view.status === 'failed' ? (
-        <button className="secondary" onClick={giveUp}>
-          Usa l’anteprima
-        </button>
-      ) : (
-        <button disabled={view.status !== 'ready'} onClick={() => void player.current?.toggle(trackId)}>
-          {view.status !== 'ready' ? 'Preparo il player…' : playing ? 'Pausa' : 'Ascolta'}
-        </button>
-      )}
-      {active && (
-        <div className="progress">
-          <progress aria-label="Avanzamento del brano" max={view.duration || 1} value={position} />
-          <span className="small">
-            {clock(position)} di {clock(view.duration)}
-          </span>
-        </div>
-      )}
-      <div role="status" className="stack">
-        {view.message && <p className="warning">{view.message}</p>}
-      </div>
-    </>
-  )
-}
-
-type Audience = 'friends' | 'direct' | 'private' | `group:${string}`
-
 export function Share() {
   const { track: id = '' } = useParams()
   const { search } = useLocation()
-  const { friends, groups, reload } = useCircle()
+  const { groups, reload } = useCircle()
   const navigate = useNavigate()
   const preset = groups.find((g) => g.id === new URLSearchParams(search).get('gruppo'))
-  const [audience, setAudience] = useState<Audience>(preset ? `group:${preset.id}` : 'friends')
-  const [to, setTo] = useState<string[]>([])
+  const { value, ready, picker } = useAudience(preset ? { visibility: 'group', group_id: preset.id } : { visibility: 'friends' })
   if (!TRACK_ID.test(id)) return <NoSong />
-  const options: [Audience, string][] = [
-    ['friends', 'Tutti gli amici'],
-    ...groups.map((g): [Audience, string] => [`group:${g.id}`, g.name]),
-    ['direct', 'Scegli chi'],
-    ['private', 'Solo io'],
-  ]
-  const group = audience.startsWith('group:') ? audience.slice(6) : null
   return (
     <>
       <h1 tabIndex={-1}>Condividi</h1>
       <SongRow id={id} />
       <Form
         action="Condividi"
-        disabled={audience === 'direct' && to.length === 0}
+        disabled={!ready}
         submit={async (values) => {
           const { data, error } = await supabase().rpc('share_song', {
             track: id,
             message: values.message,
-            visibility: group ? 'group' : audience,
-            in_group: group,
-            recipients: audience === 'direct' ? to : null,
+            ...value,
           })
           if (error) return errorText(error)
           await reload()
-          navigate(group ? `/gruppi/${group}` : audience === 'private' ? `/canzoni/${data as string}` : '/', { replace: true })
+          navigate(value.in_group ? `/gruppi/${value.in_group}` : value.visibility === 'private' ? `/canzoni/${data as string}` : '/', { replace: true })
           return null
         }}
       >
         <Area label="Perché proprio questa? (facoltativo)" name="message" maxLength={280} placeholder="Un ricordo, un pensiero…" />
         <h2>Chi può vederla</h2>
-        <Chips label="Chi può vederla" options={options} chosen={(v) => v === audience} toggle={setAudience} />
-        {audience === 'direct' && <FriendChips to={to} setTo={setTo} />}
-        {audience === 'friends' && friends.length === 0 && <p className="small">Non hai ancora amici: per ora la vedi solo tu.</p>}
+        {picker}
       </Form>
       <Back to={`/brano/${id}${search}`}>Annulla</Back>
     </>
-  )
-}
-
-const flip = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
-
-function FriendChips({ to, setTo }: { to: string[]; setTo: (to: string[]) => void }) {
-  const { friends } = useCircle()
-  if (friends.length === 0) {
-    return (
-      <p>
-        Serve almeno un amico.{' '}
-        <Link className="link-inline" to="/amici">
-          Trova amici
-        </Link>
-      </p>
-    )
-  }
-  return (
-    <Chips label="A chi" options={friends.map((p) => [p.id, p.name])} chosen={(v) => to.includes(v)} toggle={(v) => setTo(flip(to, v))} />
   )
 }
 

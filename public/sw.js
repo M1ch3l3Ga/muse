@@ -11,20 +11,24 @@ self.addEventListener('push', (event) => {
   }
   event.waitUntil(
     self.registration.showNotification(data.title || 'MUSE', {
-      body: data.body || 'Hai una novità',
+      body: data.body ?? 'Hai una novità',
       icon: 'icon-192.png',
+      data: { path: typeof data.path === 'string' && data.path.startsWith('/') ? data.path : '/' },
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  const path = event.notification.data?.path ?? '/'
   event.waitUntil(
     (async () => {
       const scope = self.registration.scope
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       const open = windows.find((client) => client.url.startsWith(scope))
-      return open ? open.focus() : self.clients.openWindow(scope)
+      if (!open) return self.clients.openWindow(`${scope}#${path}`)
+      open.postMessage({ open: path })
+      return open.focus()
     })(),
   )
 })

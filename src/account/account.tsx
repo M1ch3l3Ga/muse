@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { turnPushOff } from '../push/subscribe'
 import { disconnect } from '../spotify/auth'
 import { isConfigured, supabase } from './client'
 
@@ -29,6 +30,8 @@ export function useProfile() {
 }
 
 export async function signOut() {
+  // Prima di uscire: dopo, il server non accetterebbe più la richiesta. Senza rete si esce comunque.
+  await Promise.race([turnPushOff(), new Promise((resolve) => setTimeout(resolve, 3000))])
   disconnect()
   await supabase().auth.signOut({ scope: 'local' })
 }

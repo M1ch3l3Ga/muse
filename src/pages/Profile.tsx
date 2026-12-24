@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { PROFILE_FIELDS, signOut, useProfile, type Profile as Person } from '../account/account'
 import { cleanUsername, errorText, inviteLink, MAX_MEMBERS, supabase, USERNAME } from '../account/client'
 import { Field, Form } from '../account/form'
-import { changePhoto, type Bucket } from '../account/photo'
+import { changePhoto } from '../account/photo'
 import { useCircle } from '../circle'
 import { Avatar, Message } from '../parts'
 import { authorizedAt } from '../spotify/auth'
@@ -16,7 +16,7 @@ export function PhotoButton({
   current,
   saved,
 }: {
-  bucket: Bucket
+  bucket: 'avatars' | 'groups'
   id: string
   current: string | null
   saved: () => Promise<void>
@@ -82,6 +82,10 @@ export function Profile() {
           <b>Spotify</b>
           <span className="small">{authorizedAt() ? 'Collegato' : 'Non collegato'}</span>
         </Link>
+        <Link to="/profile/notifiche">
+          <b>Notifiche</b>
+          <span className="small">Che cosa arriva sul telefono</span>
+        </Link>
         {profile.is_admin && (
           <Link to="/profile/inviti">
             <b>Inviti a MUSE</b>
@@ -93,7 +97,7 @@ export function Profile() {
           <span className="small">Foto, nome, username e descrizione</span>
         </Link>
       </div>
-      <h2>Canzoni condivise</h2>
+      <h2>Le tue condivisioni</h2>
       <Posts owner={profile.id} empty="Ancora nessuna." />
       <button className="text" onClick={() => void signOut()}>
         Esci

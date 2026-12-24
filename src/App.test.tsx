@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest'
 import { AccountContext, type Account } from './account/account'
 import { App, Member, SECTIONS } from './App'
 import { CircleContext, describe as describeCircle, type CircleData, type Recommendation, type Review } from './circle'
+import { card, type Item } from './contents'
 import { MOODS } from './pages/Recommendations'
 import { ago } from './parts'
 
@@ -34,7 +35,7 @@ const DATA: CircleData = {
     { id: 'g2', name: 'Pioggia', description: '', photo_path: null, group_members: [], group_invites: [{ user_id: 'me', invited_by: 'lei' }] },
   ],
   recommendations: [recommendation('r1', 'lei', 'me'), recommendation('r2', 'me', 'lei', [{ author: 'lei', stars: 4, body: 'Bella' }])],
-  notices: [{ id: 'n1', actor: 'lei', kind: 'review', content_id: 'r2', group_id: null, created_at: '2026-12-24T10:00:00Z', read_at: null }],
+  notices: [{ id: 'n1', actor: 'lei', kind: 'review', content_id: 'r2', group_id: null, created_at: '2026-12-24T10:00:00Z', read_at: null, contents: null }],
 }
 
 const render = (path: string, account: Account = signedIn(), data = DATA) => {
@@ -148,4 +149,27 @@ test('username e messaggi di errore', async () => {
   expect(errorText({ code: 'invalid_credentials' })).toContain('non corrette')
   expect(errorText({ code: 'P0001', message: 'members_limit' })).toContain('siete già in 6')
   expect(errorText({})).toContain('riprova')
+})
+
+test('💌: hanno il loro conto, separato dalle novità', () => {
+  const heart = { ...DATA.notices[0], id: 'n2', kind: 'heart' as const }
+  const circle = describeCircle('me', { ...DATA, notices: [...DATA.notices, heart, { ...heart, id: 'n3', read_at: 'x' }] })
+  expect([circle.notices.length, circle.unread, circle.unreadHearts]).toEqual([1, 1, 1])
+})
+
+test('💌: senza Spotify si sceglie una canzone, e senza canzone non si invia', () => {
+  const html = render('/cuori')
+  expect(html).toContain('Scegli tu una canzone')
+  expect(html).toMatch(/<button class="heart"[^>]*disabled/)
+})
+
+test('una capsula senza canzoni leggibili è chiusa; le altre mostrano la prima canzone', () => {
+  const base: Item = {
+    id: 'c', kind: 'capsule', owner: 'lei', visibility: 'direct', group_id: null, created_at: '', photos: [],
+    song_shares: null, playlists: null, song_chains: null, soundtrack_months: null,
+    capsules: { title: 'Porto', open_on: '2027-03-14', capsule_tracks: [] },
+  }
+  expect(card(base)).toMatchObject({ locked: true, track: null, note: 'Si apre il 14 marzo 2027' })
+  const capsule_tracks = [{ track_id: 'b', position: 2 }, { track_id: 'a', position: 1 }]
+  expect(card({ ...base, capsules: { ...base.capsules!, capsule_tracks } })).toMatchObject({ locked: false, track: 'a', note: 'Aperta' })
 })
