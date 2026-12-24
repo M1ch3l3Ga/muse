@@ -1,4 +1,4 @@
-// Invia una notifica di prova all'iscrizione salvata in iscrizione.json.
+// Invia una notifica di prova, con lo stesso formato di 💌, all'iscrizione salvata in iscrizione.json.
 import { readFileSync } from 'node:fs'
 import * as webpush from 'web-push'
 
@@ -12,7 +12,7 @@ webpush.setVapidDetails(VAPID_SUBJECT, VITE_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
 try {
   const { statusCode } = await webpush.sendNotification(
     subscription,
-    JSON.stringify({ title: 'Senti questa', body: 'Notifica di prova: funziona.' }),
+    JSON.stringify({ title: '❤️', body: 'Luci sul molo — Le Maree' }),
     { TTL: 300, urgency: 'high' },
   )
   console.log(`Accettata dal servizio di notifiche (HTTP ${statusCode}).`)

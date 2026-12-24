@@ -2,9 +2,16 @@ import { challengeFor, randomToken } from './pkce'
 
 const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize'
 const TOKEN_URL = 'https://accounts.spotify.com/api/token'
-const SCOPE = 'user-read-currently-playing'
-const PENDING_KEY = 'senti-questa.spotify.login'
-const TOKENS_KEY = 'senti-questa.spotify.tokens'
+// Gli ultimi quattro servono al player. Email e profilo li chiede la guida di Spotify: l'app non li legge.
+const SCOPE = [
+  'user-read-currently-playing',
+  'streaming',
+  'user-modify-playback-state',
+  'user-read-email',
+  'user-read-private',
+].join(' ')
+const PENDING_KEY = 'muse.spotify.login'
+const TOKENS_KEY = 'muse.spotify.tokens'
 const EXPIRY_MARGIN_MS = 60_000
 
 interface Tokens {
@@ -80,6 +87,11 @@ function requestToken(body: Record<string, string>): Promise<Response> {
     method: 'POST',
     body: new URLSearchParams({ client_id: clientId, ...body }),
   })
+}
+
+export function isLoginReturn(): boolean {
+  const query = new URLSearchParams(location.search)
+  return query.has('code') || query.has('error')
 }
 
 /** Da chiamare all'avvio: conclude il login se Spotify ha appena riportato qui. */

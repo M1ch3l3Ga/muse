@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-const TOKENS = 'senti-questa.spotify.tokens'
-const PENDING = 'senti-questa.spotify.login'
+const TOKENS = 'muse.spotify.tokens'
+const PENDING = 'muse.spotify.login'
 let store: Map<string, string>
 const fetchMock = vi.fn()
 const json = (data: unknown, status = 200, headers = {}) =>
@@ -12,7 +12,7 @@ function connect(expiresAt = Date.now() + 3_600_000) {
   store.set(TOKENS, JSON.stringify({ accessToken: 'a1', refreshToken: 'r1', expiresAt, authorizedAt: 1 }))
 }
 function visit(search: string) {
-  vi.stubGlobal('location', { search, pathname: '/senti-questa/', hash: '', origin: 'https://x.test' })
+  vi.stubGlobal('location', { search, pathname: '/muse/', hash: '', origin: 'https://x.test' })
 }
 
 beforeEach(() => {
@@ -53,7 +53,7 @@ test('login riuscito: salva i token e pulisce l’indirizzo', async () => {
   expect(await completeLogin()).toEqual({ kind: 'connected' })
   expect(saved()).toMatchObject({ accessToken: 'a', refreshToken: 'r' })
   expect(store.has(PENDING)).toBe(false)
-  expect(history.replaceState).toHaveBeenCalledWith(null, '', '/senti-questa/')
+  expect(history.replaceState).toHaveBeenCalledWith(null, '', '/muse/')
 })
 
 test('rinnovo: uno solo alla volta, sostituisce il refresh token se arriva', async () => {
@@ -122,4 +122,47 @@ test('interpreta brani, podcast, file locali e item nullo', async () => {
     kind: 'track',
     track: { id: 'id1', title: 'Brano', artist: 'A, B', coverUrl: 'u300', playing: true },
   })
+})
+
+test('player: avvia il brano sul dispositivo dell’app, poi alterna pausa e ripresa', async () => {
+  connect()
+  const events: Record<string, (payload: unknown) => void> = {}
+  const calls: string[] = []
+  vi.stubGlobal('Spotify', {
+    Player: class {
+      addListener = (name: string, callback: (payload: unknown) => void) => (events[name] = callback)
+      connect = async () => true
+      disconnect = () => calls.push('disconnect')
+      togglePlay = async () => void calls.push('toggle')
+      activateElement = async () => void calls.push('activate')
+    },
+  })
+  const { createWebPlayer, initialView } = await import('./webplayer')
+  let view = initialView
+  const player = createWebPlayer((next) => (view = next))
+  await vi.waitFor(() => expect(events.ready).toBeDefined())
+  events.ready({ device_id: 'd 1' })
+  expect(view.status).toBe('ready')
+
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+  const started = player.toggle('id1')
+  // L'audio va sbloccato subito, dentro il tocco.
+  expect(calls).toEqual(['activate'])
+  await started
+  const [url, options] = fetchMock.mock.calls[0]
+  expect(url).toBe('https://api.spotify.com/v1/me/player/play?device_id=d%201')
+  expect(options).toMatchObject({ method: 'PUT', body: '{"uris":["spotify:track:id1"]}' })
+
+  events.player_state_changed({ paused: false, position: 5, duration: 100 })
+  expect(view).toMatchObject({ trackId: 'id1', paused: false, position: 5 })
+  await player.toggle('id1')
+  expect(calls).toContain('toggle')
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+
+  events.player_state_changed(null)
+  expect(view.trackId).toBeNull()
+  events.account_error({ message: 'x' })
+  expect(view.status).toBe('failed')
+  player.close()
+  expect(calls).toContain('disconnect')
 })

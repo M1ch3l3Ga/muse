@@ -1,15 +1,23 @@
 {
-  "name": "Senti questa",
-  "short_name": "Senti questa",
+  "name": "MUSE",
+  "short_name": "MUSE",
   "lang": "it",
-  "id": "/senti-questa/",
-  "start_url": "/senti-questa/",
-  "scope": "/senti-questa/",
+  "id": "/muse/",
+  "start_url": "/muse/",
+  "scope": "/muse/",
   "display": "standalone",
-  "background_color": "#ffd23f",
-  "theme_color": "#ffd23f",
+  "background_color": "#070a12",
+  "theme_color": "#070a12",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

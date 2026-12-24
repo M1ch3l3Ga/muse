@@ -1,7 +1,7 @@
 {
-  "name": "senti-questa",
+  "name": "muse",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,11 +9,15 @@
     "preview": "vite preview",
     "test": "vitest run",
     "push:chiavi": "node scripts/genera-chiavi.mjs",
-    "push:prova": "node --env-file=.env.local scripts/invia-prova.mjs"
+    "push:prova": "node --env-file=.env.local scripts/invia-prova.mjs",
+    "spotify:prova": "node --env-file=.env.local scripts/prova-ricerca.mjs"
   },
   "dependencies": {
+    "@fontsource/instrument-sans": "^5.3.1",
+    "@fontsource/marcellus": "^5.3.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

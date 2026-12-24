@@ -1,0 +1,209 @@
+# MUSE: contesto del progetto
+
+Stato: **M0 in corso**. Base dell'app scritta, mockup completo di tutte le funzioni **approvato** (24/12/2026). Si collegano ora Spotify e GitHub.
+Ultimo aggiornamento: 24 dicembre 2026.
+
+## 1. Struttura dei file
+
+| Percorso | Contenuto |
+|---|---|
+| `src/App.tsx` | Navigazione e sezioni; quelle non pronte dichiarano la tappa |
+| `src/pages/Checks.tsx` | Prove tecniche di M0 (`#/prove`), da togliere a fine M0 |
+| `src/ui.tsx`, `src/style.css` | Icone, logo, colori, sfumature, componenti |
+| `src/spotify/` | Collegamento (PKCE), brano in ascolto, player |
+| `src/push/`, `public/sw.js` | Notifiche; il service worker non tiene cache |
+| `scripts/` | Chiavi VAPID, notifica di prova, prova della ricerca |
+| `.github/workflows/pubblica.yml` | Test, build e pubblicazione su GitHub Pages |
+| `mockup/` | Mockup e originali dell'icona, esclusi da Git |
+
+La cartella sul PC si chiama ancora `senti-questa`: il nome non influisce su nulla. Il brief MUSE sostituisce la specifica precedente.
+
+## 2. Limiti verificati sulla documentazione ufficiale (24/12/2026)
+
+### Spotify
+
+| Richiesta del brief | Limite | Soluzione proposta |
+|---|---|---|
+| Più utenti collegano Spotify | Tier Personal: proprietario (con Premium) + **5 utenti** aggiunti a mano. Per superarlo servono un'azienda registrata e l'approvazione di Spotify | MUSE accetta più iscritti, ma solo 6 collegano Spotify. Gli altri scelgono il brano a mano |
+| Ricerca nel catalogo | Massimo 10 risultati per richiesta. La ricerca dal server non richiede il login degli utenti; la documentazione non dice se il tetto dei 6 la riguarda | Ricerca dal server, con "Mostra altri". **Da provare in M0** |
+| Salvare i metadati | Vietato conservare a tempo indeterminato i contenuti Spotify | Si salva per sempre solo l'ID del brano. Titolo, artista e copertina stanno in una cache a scadenza, rinnovata dal server |
+| Player ufficiale | Lo streaming con SDK richiede Premium. Per l'embed la documentazione non dichiara né requisiti di account né se suona il brano intero | Senza accesso a Spotify il riquadro offre solo un'**anteprima** (visto sul PC il 24/12/2026). Proposta: player nell'app per chi ha collegato un account Premium, riquadro per gli altri, "Apri su Spotify" sempre. **Da confermare su iPhone** |
+| Brano in ascolto (💌) | Richiede collegamento e permesso; può non esserci nulla in riproduzione | Ricerca manuale come alternativa, già prevista dal brief |
+| Playlist su Spotify | L'app può creare e aggiornare playlist; nessun requisito Premium dichiarato ([creazione](https://developer.spotify.com/documentation/web-api/reference/create-playlist), [visibilità](https://developer.spotify.com/documentation/web-api/concepts/playlists)) | Trasferimento con scelta della visibilità (vedi M6) |
+| Copertine | Vietati ritagli, sovrapposizioni ed effetti. Servono logo e link a Spotify | Copertine quadrate intere, testo accanto e mai sopra |
+| Distinguere live e remaster | Non risulta un campo dedicato | Etichetta ricavata dal titolo e dall'album: indicativa |
+
+Altri vincoli: alla disconnessione i dati personali Spotify si cancellano entro 5 giorni; le anteprime audio non possono essere usate in prodotti di messaggistica, punto da valutare per l'ascolto dentro 💌; nessun contenuto Spotify va dato a strumenti di IA. La Developer Policy pubblicata entra in vigore il 7 gennaio 2027.
+
+Fonti: [Access tiers](https://developer.spotify.com/documentation/web-api/concepts/access-tiers), [Search](https://developer.spotify.com/documentation/web-api/reference/search), [Terms](https://developer.spotify.com/terms), [Policy](https://developer.spotify.com/policy), [Design](https://developer.spotify.com/documentation/design), [Embeds](https://developer.spotify.com/documentation/embeds).
+
+### Supabase, piano gratuito
+
+- 500 MB di database, 1 GB di file, 5 GB di traffico al mese, 2 progetti attivi. Le foto vanno ridotte prima del caricamento.
+- Il progetto **va in pausa dopo una settimana di scarsa attività** e **non ha backup automatici**. Serve un'esportazione periodica. Il piano Pro parte da 25 $/mese: non è necessario ora.
+- Le email integrate arrivano solo ai membri del team del progetto, 2 all'ora. Per il recupero password serve un servizio email esterno (SMTP).
+- Il blocco delle iscrizioni tramite "Before User Created hook" risulta, dalla tabella prezzi, riservato ai piani superiori. Non lo usiamo.
+
+Fonti: [Prezzi](https://supabase.com/pricing), [SMTP](https://supabase.com/docs/guides/auth/auth-smtp), [Pausa](https://supabase.com/docs/guides/platform/free-project-pausing).
+
+### Notifiche su iPhone
+
+Serve iOS 16.4 o successivo, l'app aggiunta alla schermata Home e il consenso dato toccando un pulsante. L'aspetto finale lo decide il sistema: inviamo ❤️ come titolo e "Yellow — Coldplay" come testo; il nome MUSE lo aggiunge iOS. **Da verificare su iPhone.**
+
+Fonte: [WebKit](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
+
+## 3. Architettura proposta
+
+- **App:** React, TypeScript, Vite, CSS semplice. PWA con barra inferiore su telefono e laterale su desktop.
+- **Dati:** Supabase con Auth, PostgreSQL, Storage privato e RLS su ogni tabella.
+- **Funzioni server (Supabase Edge Functions):** iscrizione con invito, ricerca Spotify, rinnovo della cache, invio notifiche. I segreti stanno solo qui.
+- **Hosting: GitHub Pages** (deciso il 24/12/2026), indirizzo previsto `https://m1ch3l3ga.github.io/muse/`. Con l'account gratuito il repository è pubblico: niente segreti, nomi reali o dati personali nel codice. I dati restano protetti da Supabase, non dal repository. Pages non gestisce i percorsi interni di un'app, quindi gli indirizzi usano `#` (es. `/muse/#/brano/…`). Cambiare indirizzo dopo obbliga a reinstallare l'app e a riattivare le notifiche.
+- **Dipendenze nuove, tutte gratuite:** `@supabase/supabase-js` (dati e login), `react-router` (navigazione e apertura del brano dalla notifica), `@fontsource/marcellus` e `@fontsource/instrument-sans` (caratteri inclusi nell'app, senza chiamare Google), Supabase CLI (migrazioni e test, solo sviluppo).
+
+### Iscrizione solo con invito
+
+La registrazione pubblica resta disattivata. Solo l'amministratrice può invitare: genera un link monouso con scadenza e lo manda come vuole. Una funzione server controlla il link e crea l'account. Nel database si conserva solo l'impronta del codice.
+
+### Privacy: un solo punto di controllo
+
+Ogni contenuto ha una riga in `contents` con proprietario e visibilità. Un'unica funzione `can_view(content_id)` decide chi può vedere, e la usano tutte le regole: dettagli, commenti, voti, foto. Un domani basterà aggiungere il valore `public`.
+
+Visibilità: `private`, `friends`, `group`, più `direct` per destinatari precisi. Il brief elenca le prime tre, ma consigli, 💌 e capsule hanno bisogno anche della quarta.
+
+### Colori
+
+Contrasto calcolato: Ice blue `#819BC5` va bene per i testi su tutti e tre gli sfondi scuri (da 5,0 a 7,0). Steel blue `#344E80` no (da 1,7 a 2,4): solo per superfici e decorazioni. Per il testo principale serve un quasi bianco freddo, da aggiungere alla palette.
+
+Sfondi: sfumatura orizzontale molto lieve, nera ai lati e blu al centro, su tutte le schermate; la stessa, un po' più chiara, su riquadri e barra (valori in `mockup/muse/index.html`, `--bg` e `--box`).
+
+### Icona
+
+Approvata il 24/12/2026, seconda versione sul riferimento fornito: diario aperto con segnalibro e cuffie, con profondità e luci soffuse, solo colori della palette, senza nota musicale. Originale vettoriale in `mockup/icona/muse.svg`, PNG da 1024, 512, 192 e 180 nella stessa cartella e in `public/`.
+
+## 4. Schema iniziale del database
+
+| Area | Tabelle |
+|---|---|
+| Persone | `profiles` (username, nome, foto, descrizione), `app_invites` (impronta, creatore, scadenza, uso) |
+| Relazioni | `friendships` (due utenti, richiedente, stato), `groups`, `group_members` (ruolo: creatore, amministratore, membro), `group_invites` |
+| Contenuti | `contents` (tipo, proprietario, visibilità, gruppo, date), `content_recipients` |
+| Musica | `track_cache` (ID Spotify, titolo, artista, album, copertina, **scadenza**) |
+| Condivisioni | `song_shares` (ID brano, messaggio), `recommendations` (ID brano, messaggio), `mood_tags` (elenco fisso), `recommendation_tags` (da 1 a 3 per consiglio) |
+| Interazioni | `comments`, `reviews` (voto da 1 a 5 obbligatorio, testo facoltativo, una per persona), `notifications` |
+| Playlist | `playlists`, `playlist_tracks` (posizione, autore), `playlist_members` |
+| Diario | `capsules` (data di apertura), `capsule_contents` (lettera e descrizione), `capsule_tracks`, `capsule_photos`, `soundtrack_months` (unico per utente, anno e mese), `soundtrack_tracks` (posizione 1-3) |
+| Catene | `song_chains`, `chain_links` (posizione, autore, brano, motivazione) |
+| 💌 | `hearts` (mittente, ID brano, cuore a cui risponde), `heart_recipients` |
+| Notifiche | `push_subscriptions`, `notification_settings` |
+
+Regole garantite dal database: massimo 3 brani al mese in The Soundtrack; motivazione obbligatoria dal secondo brano di una catena; niente 💌 senza brano; contenuto e foto della capsula illeggibili prima della data, controllata con l'ora del server.
+
+Il token Spotify resta sul dispositivo e non passa dal database.
+
+## 5. Tappe di sviluppo
+
+Ogni tappa finisce con una versione provabile, test automatici sulle autorizzazioni e una prova con due account. Non si passa alla successiva senza approvazione.
+
+### Funzioni di base
+
+**M0. Fondamenta**
+- Mockup di MUSE con la nuova grafica: accesso, Home, profilo, amici, gruppo. Si approva prima del codice.
+- Progetto rinominato, GitHub Pages e Supabase collegati, colori e componenti, barra di navigazione.
+- Prove tecniche: ricerca dal server; su iPhone brano in ascolto, embed e notifica.
+- *Finito quando:* l'app vuota si installa su iPhone e le prove tecniche hanno un esito scritto.
+
+**M1. Account, inviti e profili**
+- Invito, iscrizione, accesso, uscita, recupero password, foto, nome, username, descrizione.
+- *Finito quando:* due persone entrano da due telefoni, e senza invito non si entra nemmeno chiamando direttamente il server.
+
+**M2. Amicizie, gruppi e privacy**
+- Richieste, accettazione, rifiuto, rimozione. Gruppi con ruoli e inviti. `can_view` e regole RLS.
+- *Finito quando:* i test dimostrano che un estraneo, un ex amico e un ex membro non leggono nulla.
+
+**M3. Canzoni, condivisione e Home**
+- Ricerca Spotify riutilizzabile, condivisione con amici o gruppo, feed, ascolto e "Apri su Spotify".
+- *Finito quando:* un brano condiviso da un telefono compare sull'altro. **Prima versione usabile davvero.**
+
+### Funzioni sociali
+
+**M4. Consigli e Inbox**
+- Consiglio a uno o più amici con tag di mood (da 1 a 3) e motivazione facoltativa.
+- Chi lo riceve dà da 1 a 5 stelle e può scrivere una recensione, che **arriva al mittente** con una notifica nell'app. La recensione si può modificare.
+- **Voto dalla Home (deciso):** i consigli ancora da valutare stanno in cima alla Home, con stelle e recensione facoltativa. Dopo l'invio spariscono dalla Home e restano in Inbox, dove si possono modificare.
+- **Salva su Spotify (deciso):** sui consigli ricevuti, in Home e in Inbox, un pulsante aggiunge il brano ai "Brani che ti piacciono" di chi lo riceve; un secondo tocco lo toglie. Solo per chi ha collegato Spotify. Si usa `PUT`/`DELETE /me/library` (`PUT /me/tracks` è deprecato), permesso `user-library-modify`, più `user-library-read` per mostrare se è già salvato. Permessi da chiedere al primo uso. Premium non indicato come requisito: **da provare con un account gratuito** ([documentazione](https://developer.spotify.com/documentation/web-api/reference/save-library-items)).
+- Commenti e notifiche nell'app. La notifica push della recensione arriva con M5.
+- I tag sono scelti da chi consiglia, da un elenco di MUSE: non si ricavano dai dati Spotify.
+- *Finito quando:* un consiglio va da un telefono all'altro, la recensione torna al mittente e nessun altro può leggerla.
+
+**M5. 💌 e notifiche push:** brano in ascolto o scelto a mano, invio, risposta, cronologia, impostazioni.
+
+**M6. Playlist:** personali, condivise e collaborative, con riordino. Ascolto in sequenza dentro MUSE per chi ha collegato un account Premium (Spotify accetta un elenco di brani, massimo non dichiarato); per gli altri anteprima dei singoli brani e "Apri su Spotify".
+- **Trasferimento su Spotify:** crea una copia nell'account di chi la trasferisce, che deve essere tra i 6 collegati. La documentazione non richiede Premium: **da provare con un account gratuito**.
+- Copia privata: la apre solo il proprietario. Copia pubblica: la apre chiunque abbia il link, anche fuori da MUSE. È l'unico modo per farla sentire a chi non ha collegato Spotify.
+- Le modifiche fatte in MUSE non passano da sole: compare "Aggiorna la copia". Massimo 100 brani per richiesta. L'app non può eliminare la copia, si elimina da Spotify.
+- Permessi in più da chiedere solo al primo trasferimento: `playlist-modify-private` e, per la copia con link, `playlist-modify-public`.
+
+### Funzioni distintive
+
+**M7. The Soundtrack:** anno, mesi, anni precedenti.
+
+**M8. Sound Capsules:** foto, lettera, destinatari, apertura programmata.
+
+**M9. Song Chain:** catena, motivazioni, partecipanti.
+
+**M10. Chiusura:** revisione di sicurezza, prove complete su due telefoni, backup, accessibilità, README.
+
+### Differenze rispetto all'ordine del brief
+
+- **Spotify passa dal punto 9 a M3:** quasi tutte le funzioni usano la ricerca dei brani.
+- **💌 passa dal punto 10 a M5:** ha il rischio tecnico più alto, quindi si prova presto.
+- **Privacy insieme ad amicizie e gruppi:** le regole si provano solo con relazioni vere.
+
+## 6. Punti da decidere
+
+I punti 1, 2, 5, 6, 8, 11 e 12 sono **decisi** (24/12/2026). Per gli altri, senza indicazioni diverse vale la proposta.
+
+| # | Domanda | Proposta |
+|---|---|---|
+| 1 | Quante persone useranno MUSE, e chi avrà i 6 posti Spotify? | **Deciso:** fino a 6 all'inizio |
+| 2 | Chi può invitare in MUSE? | **Deciso:** solo l'amministratrice |
+| 3 | Chi può invitare in un gruppo? | Creatore e amministratori |
+| 4 | Se un'amicizia finisce, cosa resta visibile? | I contenuti "amici" spariscono; quelli inviati di persona restano |
+| 5 | Prima della data, il destinatario vede che la capsula esiste? | **Deciso:** sì, ma solo titolo, mittente e data |
+| 6 | Prima della data, chi ha creato la capsula può aprirla? | **Deciso:** Può modificarne la data o eliminarla, non rileggerla |
+| 7 | Che differenza c'è tra commento, recensione e voto? | **Deciso:** chi riceve un consiglio lo valuta da 1 a 5 stelle e la recensione arriva al mittente. **Da confermare:** testo facoltativo e recensione visibile solo al mittente. Il commento resta la conversazione sotto una condivisione |
+| 8 | Nella Song Chain si può aggiungere due volte di seguito? | **Deciso:** No, tranne chi la inizia e non ha ancora altri anelli (così nel mockup) |
+| 9 | Le playlist di MUSE vanno anche su Spotify? | **Deciso:** sì, con un pulsante di trasferimento. **Da confermare:** chi trasferisce sceglie tra copia privata (predefinita) e copia apribile con il link |
+| 10 | Quali tag di mood? | Rilassante, Felice, Malinconica, Romantica, Energica, Nostalgica, Sognante, Grintosa, Da festa, Da viaggio, Per concentrarsi, Per allenarsi, Per dormire. Da 1 a 3 per consiglio |
+| 11 | Chi modifica una playlist collaborativa? | **Deciso:** Chi la vede può aggiungere e spostare brani, e togliere solo i propri. Chi l'ha creata può togliere tutto |
+| 12 | Dove si commenta? | **Deciso:** Sotto le canzoni condivise. Stelle e recensione solo sui consigli |
+| 13 | Quali notifiche si possono spegnere? | 💌, consigli e recensioni, commenti, gruppi e collaborazioni, capsule |
+| 14 | Quanti brani e foto per capsula? | Fino a 10 brani e 6 foto, per restare nel piano gratuito |
+
+## 7. Cosa deve preparare il proprietario
+
+Nessun segreto va scritto in chat. Le istruzioni passo passo arrivano con M0.
+
+1. **Spotify:** app sviluppatore con account Premium, più gli utenti da autorizzare.
+2. **Supabase (in M1):** account e progetto gratuito in una regione europea. Prima non serve, e andrebbe in pausa.
+3. **GitHub:** repository pubblico vuoto `muse`, con Pages impostato su GitHub Actions.
+4. **Email (in M1):** un servizio SMTP per il recupero password. Le opzioni gratuite si confrontano allora.
+
+## 8. Test
+
+| Prova | Esito |
+|---|---|
+| Test automatici | 12 su 12 superati (24/12/2026) |
+| Build e controllo dei tipi | Riusciti |
+| Browser del PC: navigazione, caratteri, service worker, misura telefono e desktop | Riusciti, nessun blocco della Content Security Policy |
+| Player nell'app con accesso finto | Si carica e rifiuta l'accesso, come previsto |
+| Riquadro Spotify senza accesso | Si carica, offre solo l'anteprima |
+| Ricerca dal server | **Non eseguita**: serve l'app Spotify |
+| iPhone, audio, notifica reale, account Spotify vero | **Non eseguiti** |
+| Pubblicazione su GitHub Pages | **Non eseguita**: serve il repository |
+
+## 9. Prossimo passo
+
+Fatto il 24/12/2026: app Spotify e repository creati; ricerca dal server riuscita (token senza utente, 10 risultati, pagina successiva). Il collegamento Spotify di ogni persona dura al massimo 180 giorni, poi va rifatto (valore indicato nella dashboard).
+
+Eseguire le prove di M0 su iPhone. Poi M1.

@@ -11,3 +11,6 @@ iscrizione*.json
 node_modules/
 dist/
 *.log
+
+# Mockup, pubblicato a parte
+mockup/
