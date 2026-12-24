@@ -1,0 +1,58 @@
+:root {
+  --ink: #1b1a17;
+  --yellow: #ffd23f;
+  --blue: #2b3fd6;
+  font-family: system-ui, sans-serif;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--yellow);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 16px;
+}
+h1, h2, p { margin: 0; }
+h1 { font-size: 36px; line-height: 1.05; }
+h2 { font-size: 20px; }
+section { background: #fff; border-radius: 18px; padding: 16px; display: grid; gap: 12px; }
+.stack { display: grid; gap: 12px; }
+.stack:empty, [role='status']:empty { display: none; }
+.track {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+/* Regole Spotify: copertina intera, angoli da 4 px sui telefoni. */
+.track img { width: 84px; height: auto; border-radius: 4px; flex: none; }
+.track div { min-width: 0; overflow-wrap: anywhere; }
+.label { color: var(--yellow); font-size: 14px; font-weight: 600; }
+.title { font-size: 18px; font-weight: 700; }
+.small { font-size: 14px; color: #57534a; }
+.warning { background: #fff3c4; border-radius: 12px; padding: 10px 12px; }
+button, .button {
+  border: 0;
+  min-height: 48px;
+  border-radius: 24px;
+  padding: 0 16px;
+  background: var(--blue);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+button:disabled { opacity: 0.5; }
+.secondary { background: #f3eedf; color: var(--ink); }
+textarea { width: 100%; font: 16px/1.4 ui-monospace, monospace; border: 2px solid var(--ink); border-radius: 12px; padding: 10px; resize: none; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }

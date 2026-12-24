@@ -1,0 +1,13 @@
+# Documenti con nomi reali: mai nel repository
+senti-questa-specifica*.md
+senti-questa-prototipo*.html
+
+# Segreti e dati dei dispositivi
+.env
+.env.*
+!.env.example
+iscrizione*.json
+
+node_modules/
+dist/
+*.log
