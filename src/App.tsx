@@ -21,7 +21,7 @@ import { Spotify } from './pages/Spotify'
 import { Avatar } from './parts'
 import { tidyPhotos } from './photos'
 import { refreshPush } from './push/subscribe'
-import { Icon, Logo, type IconName } from './ui'
+import { Icon, Logo, SpotifyLogo, type IconName } from './ui'
 
 export const SECTIONS: { path: string; icon: IconName; title: string }[] = [
   { path: '/', icon: 'home', title: 'Home' },
@@ -158,6 +158,12 @@ function Frame({ profile, waiting = 0, children }: { profile?: ProfileData; wait
         )}
       </header>
       <main ref={main}>{children}</main>
+      {profile && (
+        <footer className="credit">
+          <span className="small">Titoli e copertine</span>
+          <SpotifyLogo />
+        </footer>
+      )}
       {profile && (
         <nav aria-label="Sezioni">
           {SECTIONS.map(({ path, icon, title }) => (

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Message } from './parts'
 import { authorizedAt } from './spotify/auth'
 import { trackUrl } from './spotify/player'
+import { SpotifyLogo } from './ui'
 import { createWebPlayer, initialView, type WebPlayer } from './spotify/webplayer'
 
 /** Con Spotify collegato si prova il brano intero; altrimenti resta l'anteprima di Spotify. */
@@ -9,6 +10,7 @@ export function Listen({ id }: { id: string }) {
   const [full, setFull] = useState(() => authorizedAt() !== null)
   return (
     <div className="box">
+      <SpotifyLogo />
       {full ? <Player trackId={id} giveUp={() => setFull(false)} /> : <Preview id={id} />}
       <a className="button secondary" href={trackUrl(id)} target="_blank" rel="noopener">
         Apri su Spotify
@@ -119,6 +121,7 @@ function Queue({ ids }: { ids: string[] }) {
   }
   return (
     <div className="box">
+      <SpotifyLogo />
       {active && (
         <p>
           <b>{view.title}</b>

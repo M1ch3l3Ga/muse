@@ -109,6 +109,10 @@ form { display: grid; gap: 16px; }
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
 .chips button { min-height: 44px; border-radius: 22px; padding: 0 16px; font-weight: 400; background: var(--deep); color: var(--text); }
 .chips button[aria-pressed='true'] { background: var(--ice); color: var(--black); font-weight: 600; }
+.spotify { display: block; width: 84px; height: auto; margin: 6px 0; }
+/* Solo nelle pagine con canzoni, se il logo non è già accanto al player. */
+.credit { display: flex; align-items: center; gap: 14px; padding: 4px 20px 20px; }
+main:not(:has(.cover)) + .credit, main:has(.spotify) + .credit { display: none; }
 .tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .tags li { background: var(--deep); border-radius: 14px; padding: 3px 12px; font-size: 14px; }
 .stars { display: inline-flex; gap: 2px; color: var(--ice); }

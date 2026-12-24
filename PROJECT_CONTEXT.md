@@ -1,6 +1,6 @@
 # MUSE: contesto del progetto
 
-Stato: **versione 1.0, da M1 a M10 scritte e pubblicate** (24/12/2026). Di M10 mancano le prove con persone vere sui due telefoni, che può fare solo il proprietario, e il logo di Spotify.
+Stato: **versione 1.0, da M1 a M10 scritte e pubblicate** (24/12/2026). Di M10 mancano le prove con persone vere sui due telefoni, che può fare solo il proprietario.
 Ultimo aggiornamento: 24 dicembre 2026.
 
 ## 1. Struttura dei file
@@ -263,4 +263,4 @@ Note di costruzione:
 - La copia su Spotify non può essere eliminata da MUSE: "Scollega" la fa solo dimenticare.
 - Eliminando un gruppo spariscono i suoi contenuti; ognuno ripulisce i propri file rimasti senza uso alla prima apertura dell'app, dopo un giorno.
 - Una tabella nuova va aggiunta a `ORDER` in `scripts/copia.ts`: altrimenti il ripristino si rifiuta di partire e un test fallisce.
-- Manca il logo ufficiale di Spotify accanto ai contenuti, richiesto dalle sue regole (minimo 70 px, bianco su sfondo scuro): oggi c'è l'attribuzione a parole. Il file va scaricato dal sito di Spotify.
+- Il logo di Spotify è quello ufficiale del suo sito stampa, solo rimpicciolito. Sta nel riquadro del player oppure in fondo alle pagine con canzoni, bianco e largo 84 px (minimo 70).

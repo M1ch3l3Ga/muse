@@ -1,4 +1,5 @@
 import mark from './assets/muse.svg'
+import spotify from './assets/spotify.png'
 
 const PATHS = {
   home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
@@ -22,6 +23,9 @@ export function Icon({ name }: { name: IconName }) {
     </svg>
   )
 }
+
+/** Regole Spotify: logo intero, almeno 70 px, bianco su sfondo scuro e con spazio intorno. */
+export const SpotifyLogo = () => <img className="spotify" src={spotify} alt="Spotify" width="84" height="23" />
 
 export function Logo() {
   return (

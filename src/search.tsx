@@ -83,7 +83,6 @@ export function Results({ query, to, pick }: { query: string; to?: (track: Track
           Mostra altri risultati
         </button>
       )}
-      <p className="small">Titoli e copertine arrivano da Spotify.</p>
     </>
   )
 }
